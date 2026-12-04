@@ -1,5 +1,25 @@
-# Object file
-*.o
+# 文档暂不入库（本地草稿）
+/docs
 
-# Ada Library Information
-*.ali
+# Go
+*.exe
+*.test
+*.out
+backend/ownblog
+backend/server
+backend/.env
+
+# Node
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.local
+
+# 本地数据
+uploads/
+*.log
+
+# 编辑器 / 系统
+.DS_Store
+.idea/
+.vscode/
