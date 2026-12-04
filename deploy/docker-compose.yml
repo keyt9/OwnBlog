@@ -1,0 +1,107 @@
+# OwnBlog 依赖服务编排
+#
+# 一条命令起全部依赖：
+#   docker compose -f deploy/docker-compose.yml up -d
+#
+# 为什么是多个容器而不是一个「什么都装」的容器，见 docs/M0落地说明.md 末节。
+# 简单说：容器模型是「一个容器一个进程」，数据库和缓存的生命周期、升级节奏、
+# 数据卷、备份方式都跟应用不一样，塞在一起会互相拖累。
+
+name: ownblog
+
+services:
+  postgres:
+    image: postgres:19-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ownblog
+      POSTGRES_PASSWORD: dev123456
+      POSTGRES_DB: ownblog_dev
+      # 中文排序与大小写行为取决于 locale，固定下来免得换机器后索引行为不同
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    ports:
+      # 只绑本机，不对外暴露
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # PG 18 起官方镜像要求挂到 /var/lib/postgresql（数据在子目录里），
+      # 挂到 /var/lib/postgresql/data 会直接被 entrypoint 拒绝启动。
+      - pgdata:/var/lib/postgresql
+      # 首次启动自动执行 schema.sql → seed.sql（按文件名字母序，正好 schema 在前）
+      - ../backend/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ownblog -d ownblog_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    # 开发期不开持久化：缓存丢了无所谓，重启更快
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      # 容器间用服务名互访，不是 127.0.0.1
+      OWNBLOG_APP_ENV: dev
+      OWNBLOG_APP_PORT: "8080"
+      OWNBLOG_DB_HOST: postgres
+      OWNBLOG_DB_PORT: "5432"
+      OWNBLOG_DB_USER: ownblog
+      OWNBLOG_DB_PASSWORD: dev123456
+      OWNBLOG_DB_NAME: ownblog_dev
+      OWNBLOG_REDIS_ADDR: redis:6379
+      OWNBLOG_JWT_ACCESS_SECRET: dev-access-secret-change-me
+      OWNBLOG_JWT_REFRESH_SECRET: dev-refresh-secret-change-me
+      OWNBLOG_MINIO_ENDPOINT: minio:9000
+    ports:
+      # 宿主 8080 被 netyadmin 占着，这里用 8081；容器内仍是 8080
+      - "127.0.0.1:8081:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  # MinIO 先注释掉：本机拉不到镜像（minio/minio 被 Docker Hub 拒绝、quay 401）。
+  # 拿到内网镜像后取消注释即可，代码侧不用改。
+  #
+  # minio:
+  #   image: minio/minio:latest
+  #   restart: unless-stopped
+  #   command: server /data --console-address ":9001"
+  #   environment:
+  #     MINIO_ROOT_USER: minioadmin
+  #     MINIO_ROOT_PASSWORD: minioadmin
+  #   ports:
+  #     - "127.0.0.1:9000:9000"
+  #     - "127.0.0.1:9001:9001"
+  #   volumes:
+  #     - miniodata:/data
+  #   healthcheck:
+  #     test: ["CMD", "mc", "ready", "local"]
+  #     interval: 10s
+  #     timeout: 5s
+  #     retries: 5
+
+volumes:
+  pgdata:
+  # miniodata:
