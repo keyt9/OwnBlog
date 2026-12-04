@@ -1,0 +1,161 @@
+/* ============================================================
+   样式入口
+   1) Tailwind 4：配置写在 CSS 里（@theme），没有 tailwind.config.ts
+   2) 不导入 preflight —— 它会把 AntD 的按钮背景、标题字号重置掉
+   3) 颜色统一走 CSS 变量，AntD 与 Tailwind 读同一份
+   ============================================================ */
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-muted: var(--c-muted);
+  --color-line: var(--c-border);
+  --color-ink: var(--c-text);
+  --color-ink-2: var(--c-text-sub);
+  --color-primary: var(--c-primary);
+  --color-primary-weak: var(--c-primary-weak);
+
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-serif: 'Songti SC', 'Source Han Serif SC', Georgia, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --radius-card: 10px;
+}
+
+:root {
+  --c-bg: #fbfaf8;
+  --c-surface: #ffffff;
+  --c-muted: #f2f0ec;
+  --c-border: #e2ded6;
+  --c-text: #1c1b19;
+  --c-text-sub: #6b6660;
+  --c-primary: #2a4ac4;
+  --c-primary-weak: #eef1fe;
+  --header-h: 64px;
+}
+
+:root.dark {
+  --c-bg: #14120f;
+  --c-surface: #1b1916;
+  --c-muted: #232019;
+  --c-border: #34302a;
+  --c-text: #f2efe9;
+  --c-text-sub: #a8a29a;
+  --c-primary: #6b86ff;
+  --c-primary-weak: #1e2440;
+}
+
+@layer base {
+  html,
+  body,
+  #app {
+    min-height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--c-bg);
+    color: var(--c-text);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+}
+
+/* ---------- 文章正文排版（后台渲染的 HTML，Tailwind 管不到，必须手写） ---------- */
+
+.article-body {
+  font-size: 16.5px;
+  line-height: 1.9;
+}
+
+.article-body h2 {
+  font-size: 22px;
+  font-weight: 600;
+  margin: 34px 0 12px;
+}
+
+.article-body h3 {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 26px 0 10px;
+}
+
+.article-body p {
+  margin: 0 0 18px;
+}
+
+.article-body pre {
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--c-muted);
+  overflow-x: auto;
+  font-size: 13.5px;
+  line-height: 1.6;
+  margin: 0 0 18px;
+}
+
+.article-body code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+.article-body :not(pre) > code {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--c-muted);
+}
+
+.article-body img {
+  border-radius: 8px;
+  margin: 0 0 18px;
+  max-width: 100%;
+}
+
+.article-body blockquote {
+  margin: 0 0 18px;
+  padding: 4px 0 4px 16px;
+  border-left: 3px solid var(--c-border);
+  color: var(--c-text-sub);
+}
+
+.article-body ul,
+.article-body ol {
+  margin: 0 0 18px;
+  padding-left: 22px;
+}
+
+.article-body li {
+  margin-bottom: 6px;
+}
+
+/* ---------- 横向轨道的子项尺寸（一处定义，两处复用） ---------- */
+
+.rail-item {
+  flex: 0 0 78vw;
+  scroll-snap-align: start;
+}
+
+@media (min-width: 768px) {
+  .rail-item {
+    flex-basis: 280px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .rail-item {
+    flex-basis: 320px;
+  }
+}
