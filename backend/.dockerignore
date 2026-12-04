@@ -1,0 +1,9 @@
+# 镜像里不需要的东西，别往 build context 里塞（否则每次构建都要传几十 MB）
+.git
+*.md
+migrations
+Dockerfile
+.dockerignore
+ownblog
+server
+tmp/

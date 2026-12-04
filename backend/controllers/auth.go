@@ -1,0 +1,88 @@
+package controllers
+
+import (
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"ownblog/global"
+	"ownblog/models"
+	"ownblog/utils"
+)
+
+// SessionCreate 处理 POST /api/v1/sessions/create（登录）。
+// 注意 bcrypt 单次约 250ms，这个接口必须在路由层挂限流，否则就是 CPU 放大器。
+func SessionCreate(c *gin.Context) {
+	var req models.LoginReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		utils.FailDetail(c, utils.ErrInvalidParam, "请求体不是合法 JSON")
+		return
+	}
+	if msg := req.Validate(); msg != "" {
+		utils.FailDetail(c, utils.ErrInvalidParam, msg)
+		return
+	}
+
+	ctx := c.Request.Context()
+	u, err := models.FindUserByAccount(ctx, req.Account)
+	if err != nil {
+		utils.Fail(c, err)
+		return
+	}
+	// 账号不存在与密码错误返回同一句话，避免枚举
+	if !utils.CheckPassword(u.PasswordHash, req.Password) {
+		utils.Fail(c, utils.ErrUnauthorized.WithDetail("账号或密码错误"))
+		return
+	}
+	if u.Status == 0 {
+		utils.Fail(c, utils.ErrForbidden.WithDetail("账号已被禁用"))
+		return
+	}
+
+	accessTTL := time.Duration(global.CONF.JWT.AccessTTLMin) * time.Minute
+	refreshTTL := time.Duration(global.CONF.JWT.RefreshTTLDay) * 24 * time.Hour
+
+	access, err := utils.Sign(u.ID, "access", global.CONF.JWT.AccessSecret, accessTTL, global.CONF.JWT.Issuer)
+	if err != nil {
+		utils.Fail(c, utils.ErrInternal.WithErr(err))
+		return
+	}
+	refresh, err := utils.Sign(u.ID, "refresh", global.CONF.JWT.RefreshSecret, refreshTTL, global.CONF.JWT.Issuer)
+	if err != nil {
+		utils.Fail(c, utils.ErrInternal.WithErr(err))
+		return
+	}
+
+	perms, err := models.PermissionsOf(ctx, u.ID)
+	if err != nil {
+		utils.Fail(c, err)
+		return
+	}
+	models.TouchLogin(ctx, u.ID)
+
+	utils.Created(c, models.TokenPair{
+		AccessToken:  access,
+		RefreshToken: refresh,
+		ExpiresIn:    int(accessTTL.Seconds()),
+		User:         u.ToPublic(),
+		Permissions:  perms,
+	}, "")
+}
+
+// Profile 处理 POST /api/v1/users/profile（当前用户信息）。
+func Profile(c *gin.Context) {
+	ctx := c.Request.Context()
+	uid := utils.UID(c)
+
+	var u models.User
+	if err := global.DB.WithContext(ctx).First(&u, uid).Error; err != nil {
+		utils.Fail(c, utils.ErrNotFound.WithDetail("用户不存在"))
+		return
+	}
+	perms, err := models.PermissionsOf(ctx, uid)
+	if err != nil {
+		utils.Fail(c, err)
+		return
+	}
+	utils.OK(c, gin.H{"user": u.ToPublic(), "permissions": perms})
+}

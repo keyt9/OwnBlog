@@ -1,0 +1,42 @@
+app:
+  name: ownblog
+  env: dev
+  port: "8080"
+  debug: true
+  secret: dev-only-secret-change-me
+
+db:
+  host: 127.0.0.1
+  port: 5432
+  user: ownblog
+  password: dev123456
+  name: ownblog_dev
+  sslmode: disable
+  max_open_conns: 20
+  max_idle_conns: 10
+  conn_max_lifetime_min: 30
+
+redis:
+  addr: 127.0.0.1:6379
+  password: ""
+  db: 0
+
+jwt:
+  access_secret: dev-access-secret-change-me
+  refresh_secret: dev-refresh-secret-change-me
+  access_ttl_min: 120
+  refresh_ttl_day: 7
+  issuer: ownblog
+
+minio:
+  endpoint: 127.0.0.1:9000
+  access_key: minioadmin
+  secret_key: minioadmin
+  use_ssl: false
+  public_bucket: ownblog-public
+  private_bucket: ownblog-private
+  region: us-east-1
+
+log:
+  level: info
+  file: ""
