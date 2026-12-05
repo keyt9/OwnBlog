@@ -1,6 +1,8 @@
 package controllers
 
 import (
+	"net/http"
+
 	"github.com/gin-gonic/gin"
 
 	"ownblog/models"
@@ -15,7 +17,7 @@ func AdminPostList(c *gin.Context) {
 		q = models.ListPostsQuery{}
 	}
 	if msg := q.Validate(); msg != "" {
-		utils.FailDetail(c, utils.ErrInvalidParam, msg)
+		c.JSON(http.StatusBadRequest, gin.H{"error": msg})
 		return
 	}
 	q.Normalize()
@@ -24,10 +26,11 @@ func AdminPostList(c *gin.Context) {
 
 	items, total, err := models.ListPosts(c.Request.Context(), &q)
 	if err != nil {
-		utils.Fail(c, err)
+		status, msg := utils.ErrorStatus(err)
+		c.JSON(status, gin.H{"error": msg})
 		return
 	}
-	utils.OK(c, gin.H{"items": items, "pagination": q.Build(total, len(items))})
+	c.JSON(http.StatusOK, gin.H{"items": items, "pagination": q.Build(total, len(items))})
 }
 
 // AdminPostDetail 处理 POST /api/v1/admin/posts/detail，返回编辑所需的完整字段。
@@ -36,47 +39,50 @@ func AdminPostDetail(c *gin.Context) {
 		ID int64 `json:"id"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil || req.ID <= 0 {
-		utils.FailDetail(c, utils.ErrInvalidParam, "id 不能为空")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "id 不能为空"})
 		return
 	}
 
 	data, err := models.GetPostForEdit(c.Request.Context(), req.ID)
 	if err != nil {
-		utils.Fail(c, err)
+		status, msg := utils.ErrorStatus(err)
+		c.JSON(status, gin.H{"error": msg})
 		return
 	}
-	utils.OK(c, data)
+	c.JSON(http.StatusOK, data)
 }
 
 // AdminPostCreate 处理 POST /api/v1/admin/posts/create。
 func AdminPostCreate(c *gin.Context) {
 	var req models.CreatePostReq
 	if err := c.ShouldBindJSON(&req); err != nil {
-		utils.FailDetail(c, utils.ErrInvalidParam, "请求体不是合法 JSON")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请求体不是合法 JSON"})
 		return
 	}
 	if msg := req.Validate(); msg != "" {
-		utils.FailDetail(c, utils.ErrInvalidParam, msg)
+		c.JSON(http.StatusBadRequest, gin.H{"error": msg})
 		return
 	}
 
 	p, err := models.CreatePost(c.Request.Context(), &req, utils.UID(c))
 	if err != nil {
-		utils.Fail(c, err)
+		status, msg := utils.ErrorStatus(err)
+		c.JSON(status, gin.H{"error": msg})
 		return
 	}
-	utils.Created(c, gin.H{"id": p.ID, "slug": p.Slug, "status": p.Status}, "/posts/"+p.Slug)
+	c.Header("Location", "/posts/"+p.Slug)
+	c.JSON(http.StatusCreated, gin.H{"id": p.ID, "slug": p.Slug, "status": p.Status})
 }
 
 // AdminPostUpdate 处理 POST /api/v1/admin/posts/update（整表覆盖）。
 func AdminPostUpdate(c *gin.Context) {
 	var req models.UpdatePostReq
 	if err := c.ShouldBindJSON(&req); err != nil {
-		utils.FailDetail(c, utils.ErrInvalidParam, "请求体不是合法 JSON")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请求体不是合法 JSON"})
 		return
 	}
 	if msg := req.Validate(); msg != "" {
-		utils.FailDetail(c, utils.ErrInvalidParam, msg)
+		c.JSON(http.StatusBadRequest, gin.H{"error": msg})
 		return
 	}
 
@@ -85,10 +91,11 @@ func AdminPostUpdate(c *gin.Context) {
 
 	p, err := models.UpdatePost(c.Request.Context(), &req, uid, canAny)
 	if err != nil {
-		utils.Fail(c, err)
+		status, msg := utils.ErrorStatus(err)
+		c.JSON(status, gin.H{"error": msg})
 		return
 	}
-	utils.OK(c, gin.H{"id": p.ID, "slug": p.Slug, "status": p.Status})
+	c.JSON(http.StatusOK, gin.H{"id": p.ID, "slug": p.Slug, "status": p.Status})
 }
 
 // AdminPostPublish 处理 POST /api/v1/admin/posts/publish。
@@ -107,17 +114,18 @@ func setPostStatus(c *gin.Context, status int16) {
 		ID int64 `json:"id"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil || req.ID <= 0 {
-		utils.FailDetail(c, utils.ErrInvalidParam, "id 不能为空")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "id 不能为空"})
 		return
 	}
 
 	uid := utils.UID(c)
 	if err := models.SetPostStatus(c.Request.Context(), req.ID, status, uid,
 		models.IsSuperAdmin(c.Request.Context(), uid)); err != nil {
-		utils.Fail(c, err)
+		status, msg := utils.ErrorStatus(err)
+		c.JSON(status, gin.H{"error": msg})
 		return
 	}
-	utils.OK(c, gin.H{"id": req.ID, "status": status})
+	c.JSON(http.StatusOK, gin.H{"id": req.ID, "status": status})
 }
 
 // AdminPostDelete 处理 POST /api/v1/admin/posts/delete（软删进回收站）。
@@ -127,7 +135,7 @@ func AdminPostDelete(c *gin.Context) {
 		IDs []int64 `json:"ids"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		utils.FailDetail(c, utils.ErrInvalidParam, "请求体不是合法 JSON")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请求体不是合法 JSON"})
 		return
 	}
 
@@ -136,11 +144,11 @@ func AdminPostDelete(c *gin.Context) {
 		ids = append(ids, req.ID)
 	}
 	if len(ids) == 0 {
-		utils.FailDetail(c, utils.ErrInvalidParam, "id 或 ids 不能为空")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "id 或 ids 不能为空"})
 		return
 	}
 	if len(ids) > 50 {
-		utils.FailDetail(c, utils.ErrInvalidParam, "单次最多删 50 篇")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "单次最多删 50 篇"})
 		return
 	}
 
@@ -148,9 +156,10 @@ func AdminPostDelete(c *gin.Context) {
 	canAny := models.IsSuperAdmin(c.Request.Context(), uid)
 	for _, id := range ids {
 		if err := models.DeletePost(c.Request.Context(), id, uid, canAny); err != nil {
-			utils.Fail(c, err)
+			status, msg := utils.ErrorStatus(err)
+			c.JSON(status, gin.H{"error": msg})
 			return
 		}
 	}
-	utils.NoContent(c)
+	c.Status(http.StatusNoContent)
 }

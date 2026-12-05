@@ -1,11 +1,8 @@
-/** RFC 9457 错误体，与后端 5.6 完全一致。 */
+/** 前端统一的错误形状。后端只返回 { error: string } + HTTP 状态码，这里由 toProblem 归一。 */
 export interface Problem {
-  type: string
   title: string
   status: number
   detail?: string
-  instance?: string
-  traceId?: string
 }
 
 /** 列表接口统一出参。 */

@@ -1,6 +1,8 @@
 package controllers
 
 import (
+	"net/http"
+
 	"github.com/gin-gonic/gin"
 
 	"ownblog/models"
@@ -11,10 +13,11 @@ import (
 func SkillList(c *gin.Context) {
 	rows, err := models.ListSkills(c.Request.Context())
 	if err != nil {
-		utils.Fail(c, err)
+		status, msg := utils.ErrorStatus(err)
+		c.JSON(status, gin.H{"error": msg})
 		return
 	}
-	utils.OK(c, gin.H{"items": rows})
+	c.JSON(http.StatusOK, gin.H{"items": rows})
 }
 
 // ProjectList 处理 POST /api/v1/projects/list。
@@ -22,14 +25,16 @@ func ProjectList(c *gin.Context) {
 	var req struct {
 		FeaturedOnly bool `json:"featuredOnly"`
 	}
+	// 可选 body：不传或非法时按零值（不过滤）处理
 	_ = c.ShouldBindJSON(&req)
 
 	rows, err := models.ListProjects(c.Request.Context(), req.FeaturedOnly)
 	if err != nil {
-		utils.Fail(c, err)
+		status, msg := utils.ErrorStatus(err)
+		c.JSON(status, gin.H{"error": msg})
 		return
 	}
-	utils.OK(c, gin.H{"items": rows})
+	c.JSON(http.StatusOK, gin.H{"items": rows})
 }
 
 // ProjectDetail 处理 POST /api/v1/projects/detail。
@@ -38,16 +43,17 @@ func ProjectDetail(c *gin.Context) {
 		Slug string `json:"slug"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil || req.Slug == "" {
-		utils.FailDetail(c, utils.ErrInvalidParam, "slug 不能为空")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "slug 不能为空"})
 		return
 	}
 
 	p, err := models.GetProject(c.Request.Context(), req.Slug)
 	if err != nil {
-		utils.Fail(c, err)
+		status, msg := utils.ErrorStatus(err)
+		c.JSON(status, gin.H{"error": msg})
 		return
 	}
-	utils.OK(c, p)
+	c.JSON(http.StatusOK, p)
 }
 
 // InterestList 处理 POST /api/v1/interests/list。
@@ -55,12 +61,14 @@ func InterestList(c *gin.Context) {
 	var req struct {
 		Category string `json:"category"`
 	}
+	// 可选 body：不传或非法时按零值（全部分类）处理
 	_ = c.ShouldBindJSON(&req)
 
 	rows, err := models.ListInterests(c.Request.Context(), req.Category)
 	if err != nil {
-		utils.Fail(c, err)
+		status, msg := utils.ErrorStatus(err)
+		c.JSON(status, gin.H{"error": msg})
 		return
 	}
-	utils.OK(c, gin.H{"items": rows})
+	c.JSON(http.StatusOK, gin.H{"items": rows})
 }

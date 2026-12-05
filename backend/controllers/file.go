@@ -14,7 +14,6 @@ import (
 	"github.com/minio/minio-go/v7"
 
 	"ownblog/global"
-	"ownblog/utils"
 )
 
 const (
@@ -36,17 +35,17 @@ func FileCreate(c *gin.Context) {
 
 	fh, err := c.FormFile("file")
 	if err != nil {
-		utils.FailDetail(c, utils.ErrInvalidParam, "缺少 file 字段，或文件超过 5MB")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "缺少 file 字段，或文件超过 5MB"})
 		return
 	}
 	if fh.Size > maxUploadBytes {
-		utils.FailDetail(c, utils.ErrInvalidParam, "文件不能超过 5MB")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "文件不能超过 5MB"})
 		return
 	}
 
 	f, err := fh.Open()
 	if err != nil {
-		utils.Fail(c, utils.ErrInternal.WithErr(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "服务暂时不可用"})
 		return
 	}
 	defer f.Close()
@@ -55,19 +54,18 @@ func FileCreate(c *gin.Context) {
 	head := make([]byte, 512)
 	n, err := io.ReadFull(f, head)
 	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
-		utils.Fail(c, utils.ErrInternal.WithErr(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "服务暂时不可用"})
 		return
 	}
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		utils.Fail(c, utils.ErrInternal.WithErr(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "服务暂时不可用"})
 		return
 	}
 
 	mime := http.DetectContentType(head[:n])
 	ext, ok := allowedImageTypes[mime]
 	if !ok {
-		utils.FailDetail(c, utils.ErrInvalidParam,
-			"只支持 jpg / png 图片（当前识别为 "+mime+"）")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "只支持 jpg / png 图片（当前识别为 " + mime + "）"})
 		return
 	}
 
@@ -85,18 +83,19 @@ func FileCreate(c *gin.Context) {
 		DisableMultipart: fh.Size < 16<<20,
 	})
 	if err != nil {
-		utils.Fail(c, utils.ErrInternal.WithErr(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "服务暂时不可用"})
 		return
 	}
 
 	url := objectURL(bucket, key)
-	utils.Created(c, gin.H{
+	c.Header("Location", url)
+	c.JSON(http.StatusCreated, gin.H{
 		"key":      key,
 		"url":      url,
 		"mime":     mime,
 		"size":     fh.Size,
 		"filename": path.Base(fh.Filename),
-	}, url)
+	})
 }
 
 // objectURL 拼公开读地址。生产接入层或 CDN 换成对外域名只改这里。

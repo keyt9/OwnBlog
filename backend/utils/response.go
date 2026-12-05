@@ -13,23 +13,13 @@ const TraceKey = "trace_id"
 // UIDKey 是认证中间件写入当前用户 id 的键。
 const UIDKey = "uid"
 
-// Problem 是 RFC 9457 错误体。全站只有这一种错误格式。
-type Problem struct {
-	Type     string `json:"type"`
-	Title    string `json:"title"`
-	Status   int    `json:"status"`
-	Detail   string `json:"detail,omitempty"`
-	Instance string `json:"instance,omitempty"`
-	TraceID  string `json:"traceId,omitempty"`
-}
-
-// AppError 是业务错误。status 决定 HTTP 码，type 决定前端 i18n key。
+// AppError 是 models 层内部传递的「状态码 + 对外文案」错误载体。
+// 它不是响应出口——每个 handler 自己写 c.JSON 决定响应格式。
 type AppError struct {
 	Status int
-	Type   string // 短标识，会拼成 https://ownblog.dev/problems/{type}
 	Title  string
 	Detail string
-	Err    error // 内部原因，只进日志，不进响应
+	Err    error // 内部原因，只进日志，绝不吐给前端
 }
 
 func (e *AppError) Error() string {
@@ -43,13 +33,12 @@ func (e *AppError) Unwrap() error { return e.Err }
 
 // 预定义错误。新增错误在这里加，不要在 controller 里现拼字符串。
 var (
-	ErrInvalidParam = &AppError{Status: http.StatusBadRequest, Type: "invalid-param", Title: "参数不合法"}
-	ErrUnauthorized = &AppError{Status: http.StatusUnauthorized, Type: "unauthorized", Title: "请先登录"}
-	ErrForbidden    = &AppError{Status: http.StatusForbidden, Type: "forbidden", Title: "没有操作权限"}
-	ErrNotFound     = &AppError{Status: http.StatusNotFound, Type: "not-found", Title: "资源不存在"}
-	ErrConflict     = &AppError{Status: http.StatusConflict, Type: "conflict", Title: "与当前状态冲突"}
-	ErrTooMany      = &AppError{Status: http.StatusTooManyRequests, Type: "too-many-requests", Title: "请求过于频繁"}
-	ErrInternal     = &AppError{Status: http.StatusInternalServerError, Type: "internal", Title: "服务暂时不可用"}
+	ErrInvalidParam = &AppError{Status: http.StatusBadRequest, Title: "参数不合法"}
+	ErrUnauthorized = &AppError{Status: http.StatusUnauthorized, Title: "请先登录"}
+	ErrForbidden    = &AppError{Status: http.StatusForbidden, Title: "没有操作权限"}
+	ErrNotFound     = &AppError{Status: http.StatusNotFound, Title: "资源不存在"}
+	ErrConflict     = &AppError{Status: http.StatusConflict, Title: "与当前状态冲突"}
+	ErrInternal     = &AppError{Status: http.StatusInternalServerError, Title: "服务暂时不可用"}
 )
 
 // WithDetail 返回带 detail 的副本，不改原对象（原对象是包级单例）。
@@ -66,52 +55,21 @@ func (e *AppError) WithErr(err error) *AppError {
 	return &cp
 }
 
-// OK 返回 200 与资源本身，不套 { code, data } 包装。
-func OK(c *gin.Context, data any) {
-	c.JSON(http.StatusOK, data)
-}
-
-// Created 返回 201，并带上 Location 头。
-func Created(c *gin.Context, data any, location string) {
-	if location != "" {
-		c.Header("Location", location)
+// ErrorStatus 从 models 返回的错误里取出「HTTP 状态码 + 对外文案」，供 handler 自己写 c.JSON。
+// 纯数据提取，不碰 gin.Context、不决定响应格式。
+// 内部原因（Err）绝不返回——500 一律用通用文案，避免泄露表名和 SQL。
+func ErrorStatus(err error) (int, string) {
+	var ae *AppError
+	if !errors.As(err, &ae) {
+		return http.StatusInternalServerError, "服务暂时不可用"
 	}
-	c.JSON(http.StatusCreated, data)
-}
-
-// NoContent 返回 204 空体。
-func NoContent(c *gin.Context) {
-	c.Status(http.StatusNoContent)
-}
-
-// Fail 按 AppError 输出 problem+json。
-// 500 的 detail 固定一句通用话，绝不把 err.Error() 塞进去——会泄露表和 SQL。
-func Fail(c *gin.Context, err error) {
-	var appErr *AppError
-	if !errors.As(err, &appErr) {
-		appErr = ErrInternal.WithErr(err)
+	if ae.Status >= http.StatusInternalServerError {
+		return ae.Status, "服务暂时不可用"
 	}
-
-	detail := appErr.Detail
-	if appErr.Status >= http.StatusInternalServerError {
-		detail = ""
+	if ae.Detail != "" {
+		return ae.Status, ae.Detail
 	}
-
-	problem := Problem{
-		Type:     "https://ownblog.dev/problems/" + appErr.Type,
-		Title:    appErr.Title,
-		Status:   appErr.Status,
-		Detail:   detail,
-		Instance: c.Request.URL.Path,
-		TraceID:  c.GetString(TraceKey),
-	}
-	c.Header("Content-Type", "application/problem+json; charset=utf-8")
-	c.AbortWithStatusJSON(appErr.Status, problem)
-}
-
-// FailDetail 是带说明的快捷方式，用在参数校验这类需要提示具体字段的地方。
-func FailDetail(c *gin.Context, base *AppError, detail string) {
-	Fail(c, base.WithDetail(detail))
+	return ae.Status, ae.Title
 }
 
 // UID 取当前登录用户 id，未登录返回 0。

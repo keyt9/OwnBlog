@@ -64,7 +64,7 @@ func MustAuth() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		uid, ok := parseUID(c)
 		if !ok {
-			utils.Fail(c, utils.ErrUnauthorized.WithDetail("请先登录"))
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "请先登录"})
 			return
 		}
 		c.Set(utils.UIDKey, uid)
@@ -77,11 +77,11 @@ func RequirePerm(code string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		uid := utils.UID(c)
 		if uid == 0 {
-			utils.Fail(c, utils.ErrUnauthorized)
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "请先登录"})
 			return
 		}
 		if !models.HasPerm(c.Request.Context(), uid, code) {
-			utils.Fail(c, utils.ErrForbidden.WithDetail("缺少权限："+code))
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "缺少权限：" + code})
 			return
 		}
 		c.Next()
@@ -94,7 +94,7 @@ func parseUID(c *gin.Context) (int64, bool) {
 	if token == "" {
 		return 0, false
 	}
-	claims, err := utils.Parse(token, global.CONF.JWT.AccessSecret, "access")
+	claims, err := utils.Parse(token, global.CONF.JWT.AccessSecret, "access", global.CONF.JWT.Issuer)
 	if err != nil {
 		return 0, false
 	}

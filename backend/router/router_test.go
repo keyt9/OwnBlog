@@ -60,8 +60,8 @@ func TestCORSPreflight(t *testing.T) {
 	}
 }
 
-// TestProblemJSON 验证未登录访问受保护接口返回 problem+json 而不是 200 包装。
-func TestProblemJSON(t *testing.T) {
+// TestErrorShape 验证未登录访问受保护接口返回 401 + gin.H{"error": ...}，不套业务码。
+func TestErrorShape(t *testing.T) {
 	global.CONF = &config.Config{App: config.AppConfig{Env: "test"}}
 	global.LOG = newNopLogger()
 
@@ -74,16 +74,13 @@ func TestProblemJSON(t *testing.T) {
 	if w.Code != http.StatusUnauthorized {
 		t.Fatalf("未登录应返回 401，实际 %d", w.Code)
 	}
-	if ct := w.Header().Get("Content-Type"); ct != "application/problem+json; charset=utf-8" {
-		t.Fatalf("错误响应应为 problem+json，实际 %q", ct)
-	}
 
 	var p map[string]any
 	if err := json.Unmarshal(w.Body.Bytes(), &p); err != nil {
 		t.Fatalf("错误体不是合法 JSON: %v", err)
 	}
-	if p["status"] != float64(401) {
-		t.Fatalf("错误体 status 应为 401，实际 %v", p["status"])
+	if msg, ok := p["error"].(string); !ok || msg == "" {
+		t.Fatalf("错误体应有非空 error 文案，实际 %v", p["error"])
 	}
 	if _, ok := p["code"]; ok {
 		t.Fatal("不应出现业务码 code 字段——全站只用 HTTP 状态码")

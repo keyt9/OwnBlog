@@ -28,8 +28,10 @@
 - **所有接口一律 `POST`**，路径形如 `POST /api/v1/{资源}/{动作}`。
 - **所有参数放 JSON body**，禁止 query string、路径变量、URL 拼接参数。
 - 唯一允许的 GET 例外：`/healthz`、`/readyz`、`/metrics`、`/files/{key}`、`/rss.xml`、`/sitemap.xml`、SSG 预渲染 HTML、`OPTIONS` 预检。
-- 结果语义**只由 HTTP 状态码表达**；错误体统一 RFC 9457 `application/problem+json`。
+- 结果语义**只由 HTTP 状态码表达**；**状态码与错误文案由各 handler 直写**，用标准库 `net/http` 常量 + `c.JSON(http.StatusXXX, gin.H{"error": ...})`。
 - **禁止** `{code, message, data}` 业务码包装、`c.JSON(200, gin.H{"code":0})` 这类写法。
+- **禁止**把状态码和错误信息收口到 `utils` 统一封装（旧版 `utils.OK/Fail/FailDetail` + RFC 9457 `problem+json` 已于 2026-12-05 裁决拆除，见 `docs/架构改造任务清单.md` §1.8 / H 批）。每个接口的错误信息本来就不一致，按接口语义自己写。
+- 唯一保留的安全底线：500 错误只写通用文案，不吐 `err.Error()`，避免泄露表名和 SQL。
 - 写操作（`/create` `/update` `/delete` `/like` 等）由 `frontend/src/utils/request.ts` 自动补 `Idempotency-Key`，业务代码不要重复处理；首次 201、重复 200。
 
 ### 2.2 后端目录：传统 gin MVC 扁平结构

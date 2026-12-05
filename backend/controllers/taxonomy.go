@@ -1,6 +1,8 @@
 package controllers
 
 import (
+	"net/http"
+
 	"github.com/gin-gonic/gin"
 
 	"ownblog/models"
@@ -11,29 +13,31 @@ import (
 func AdminCategoryCreate(c *gin.Context) {
 	var req models.CategoryReq
 	if err := c.ShouldBindJSON(&req); err != nil {
-		utils.FailDetail(c, utils.ErrInvalidParam, "请求体不是合法 JSON")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请求体不是合法 JSON"})
 		return
 	}
 	row, err := models.CreateCategory(c.Request.Context(), &req)
 	if err != nil {
-		utils.Fail(c, err)
+		status, msg := utils.ErrorStatus(err)
+		c.JSON(status, gin.H{"error": msg})
 		return
 	}
-	utils.Created(c, row, "")
+	c.JSON(http.StatusCreated, row)
 }
 
 // AdminCategoryUpdate 处理 POST /api/v1/admin/categories/update。
 func AdminCategoryUpdate(c *gin.Context) {
 	var req models.CategoryReq
 	if err := c.ShouldBindJSON(&req); err != nil {
-		utils.FailDetail(c, utils.ErrInvalidParam, "请求体不是合法 JSON")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请求体不是合法 JSON"})
 		return
 	}
 	if err := models.UpdateCategory(c.Request.Context(), &req); err != nil {
-		utils.Fail(c, err)
+		status, msg := utils.ErrorStatus(err)
+		c.JSON(status, gin.H{"error": msg})
 		return
 	}
-	utils.OK(c, gin.H{"id": req.ID})
+	c.JSON(http.StatusOK, gin.H{"id": req.ID})
 }
 
 // AdminCategoryDelete 处理 POST /api/v1/admin/categories/delete。
@@ -42,43 +46,46 @@ func AdminCategoryDelete(c *gin.Context) {
 		ID int64 `json:"id"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil || req.ID <= 0 {
-		utils.FailDetail(c, utils.ErrInvalidParam, "id 不能为空")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "id 不能为空"})
 		return
 	}
 	if err := models.DeleteCategory(c.Request.Context(), req.ID); err != nil {
-		utils.Fail(c, err)
+		status, msg := utils.ErrorStatus(err)
+		c.JSON(status, gin.H{"error": msg})
 		return
 	}
-	utils.NoContent(c)
+	c.Status(http.StatusNoContent)
 }
 
 // AdminTagCreate 处理 POST /api/v1/admin/tags/create。
 func AdminTagCreate(c *gin.Context) {
 	var req models.TagReq
 	if err := c.ShouldBindJSON(&req); err != nil {
-		utils.FailDetail(c, utils.ErrInvalidParam, "请求体不是合法 JSON")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请求体不是合法 JSON"})
 		return
 	}
 	row, err := models.CreateTag(c.Request.Context(), &req)
 	if err != nil {
-		utils.Fail(c, err)
+		status, msg := utils.ErrorStatus(err)
+		c.JSON(status, gin.H{"error": msg})
 		return
 	}
-	utils.Created(c, row, "")
+	c.JSON(http.StatusCreated, row)
 }
 
 // AdminTagUpdate 处理 POST /api/v1/admin/tags/update。
 func AdminTagUpdate(c *gin.Context) {
 	var req models.TagReq
 	if err := c.ShouldBindJSON(&req); err != nil {
-		utils.FailDetail(c, utils.ErrInvalidParam, "请求体不是合法 JSON")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请求体不是合法 JSON"})
 		return
 	}
 	if err := models.UpdateTag(c.Request.Context(), &req); err != nil {
-		utils.Fail(c, err)
+		status, msg := utils.ErrorStatus(err)
+		c.JSON(status, gin.H{"error": msg})
 		return
 	}
-	utils.OK(c, gin.H{"id": req.ID})
+	c.JSON(http.StatusOK, gin.H{"id": req.ID})
 }
 
 // AdminTagDelete 处理 POST /api/v1/admin/tags/delete。
@@ -87,12 +94,13 @@ func AdminTagDelete(c *gin.Context) {
 		ID int64 `json:"id"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil || req.ID <= 0 {
-		utils.FailDetail(c, utils.ErrInvalidParam, "id 不能为空")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "id 不能为空"})
 		return
 	}
 	if err := models.DeleteTag(c.Request.Context(), req.ID); err != nil {
-		utils.Fail(c, err)
+		status, msg := utils.ErrorStatus(err)
+		c.JSON(status, gin.H{"error": msg})
 		return
 	}
-	utils.NoContent(c)
+	c.Status(http.StatusNoContent)
 }

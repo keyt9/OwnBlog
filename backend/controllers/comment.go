@@ -1,6 +1,8 @@
 package controllers
 
 import (
+	"net/http"
+
 	"github.com/gin-gonic/gin"
 
 	"ownblog/models"
@@ -14,27 +16,28 @@ func CommentList(c *gin.Context) {
 		PostID int64 `json:"postId"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil || req.PostID <= 0 {
-		utils.FailDetail(c, utils.ErrInvalidParam, "postId 不能为空")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "postId 不能为空"})
 		return
 	}
 
 	items, err := models.ListComments(c.Request.Context(), req.PostID, utils.UID(c))
 	if err != nil {
-		utils.Fail(c, err)
+		status, msg := utils.ErrorStatus(err)
+		c.JSON(status, gin.H{"error": msg})
 		return
 	}
-	utils.OK(c, gin.H{"items": items})
+	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
 // CommentCreate 处理 POST /api/v1/comments/create（需登录）。
 func CommentCreate(c *gin.Context) {
 	var req models.CreateCommentReq
 	if err := c.ShouldBindJSON(&req); err != nil {
-		utils.FailDetail(c, utils.ErrInvalidParam, "请求体不是合法 JSON")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请求体不是合法 JSON"})
 		return
 	}
 	if msg := req.Validate(); msg != "" {
-		utils.FailDetail(c, utils.ErrInvalidParam, msg)
+		c.JSON(http.StatusBadRequest, gin.H{"error": msg})
 		return
 	}
 
@@ -42,10 +45,11 @@ func CommentCreate(c *gin.Context) {
 	// 站长自己发的直接过审，否则每写一条都要自己去后台点一次
 	item, err := models.CreateComment(c.Request.Context(), &req, uid, models.IsSuperAdmin(c.Request.Context(), uid))
 	if err != nil {
-		utils.Fail(c, err)
+		status, msg := utils.ErrorStatus(err)
+		c.JSON(status, gin.H{"error": msg})
 		return
 	}
-	utils.Created(c, gin.H{"id": item.ID, "status": item.Status}, "")
+	c.JSON(http.StatusCreated, gin.H{"id": item.ID, "status": item.Status})
 }
 
 // AdminCommentList 处理 POST /api/v1/admin/comments/list。
@@ -55,7 +59,9 @@ func AdminCommentList(c *gin.Context) {
 		Page    int    `json:"page"`
 		PerPage int    `json:"perPage"`
 	}
+	// 可选 body：缺省或非法时按默认值走，不报错
 	_ = c.ShouldBindJSON(&req)
+	// 保持原有默认值：perPage 非法时为 20（PageQuery.Normalize 默认是 10，行为不同，这里不套用）
 	if req.Page < 1 {
 		req.Page = 1
 	}
@@ -65,16 +71,19 @@ func AdminCommentList(c *gin.Context) {
 
 	items, total, err := models.AdminListComments(c.Request.Context(), req.Status, req.Page, req.PerPage)
 	if err != nil {
-		utils.Fail(c, err)
+		status, msg := utils.ErrorStatus(err)
+		c.JSON(status, gin.H{"error": msg})
 		return
 	}
 
-	pages := int((total + int64(req.PerPage) - 1) / int64(req.PerPage))
-	utils.OK(c, gin.H{
+	// 复用 PageQuery.Build 算 totalPages / hasNext，但显式拼 pagination 保持原有字段（total=0 时也返回）
+	q := utils.PageQuery{Page: req.Page, PerPage: req.PerPage, WithTotal: true}
+	p := q.Build(total, len(items))
+	c.JSON(http.StatusOK, gin.H{
 		"items": items,
 		"pagination": gin.H{
 			"page": req.Page, "perPage": req.PerPage,
-			"total": total, "totalPages": pages, "hasNext": req.Page < pages,
+			"total": total, "totalPages": p.TotalPages, "hasNext": p.HasNext,
 		},
 	})
 }
@@ -88,14 +97,15 @@ func moderate(c *gin.Context, status int16) {
 		ID int64 `json:"id"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil || req.ID <= 0 {
-		utils.FailDetail(c, utils.ErrInvalidParam, "id 不能为空")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "id 不能为空"})
 		return
 	}
 	if err := models.ModerateComment(c.Request.Context(), req.ID, status); err != nil {
-		utils.Fail(c, err)
+		status, msg := utils.ErrorStatus(err)
+		c.JSON(status, gin.H{"error": msg})
 		return
 	}
-	utils.OK(c, gin.H{"id": req.ID, "status": status})
+	c.JSON(http.StatusOK, gin.H{"id": req.ID, "status": status})
 }
 
 // AdminCommentDelete 软删评论。
@@ -104,12 +114,13 @@ func AdminCommentDelete(c *gin.Context) {
 		ID int64 `json:"id"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil || req.ID <= 0 {
-		utils.FailDetail(c, utils.ErrInvalidParam, "id 不能为空")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "id 不能为空"})
 		return
 	}
 	if err := models.DeleteComment(c.Request.Context(), req.ID); err != nil {
-		utils.Fail(c, err)
+		status, msg := utils.ErrorStatus(err)
+		c.JSON(status, gin.H{"error": msg})
 		return
 	}
-	utils.NoContent(c)
+	c.Status(http.StatusNoContent)
 }

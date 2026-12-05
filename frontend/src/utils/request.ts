@@ -27,27 +27,26 @@ http.interceptors.request.use((config) => {
   return config
 })
 
-/** 把任何失败都归一成 Problem，组件里只处理一种错误形状。 */
+/** 把任何失败归一成前端错误形状。后端错误体是 { error: string }，状态码走 HTTP。 */
 export function toProblem(err: unknown): Problem {
   // 拦截器已经转换过的直接返回，否则会二次包装成"未知错误"——这个坑踩过一次
-  if (err && typeof err === 'object' && 'type' in err && 'status' in err) {
+  if (err && typeof err === 'object' && 'title' in err && 'status' in err) {
     return err as Problem
   }
   if (axios.isAxiosError(err)) {
-    const ax = err as AxiosError<Problem>
-    if (ax.response?.data && typeof ax.response.data === 'object' && 'title' in ax.response.data) {
-      return ax.response.data
+    const ax = err as AxiosError<{ error?: string; message?: string }>
+    const status = ax.response?.status ?? 0
+    if (status) {
+      const body = ax.response?.data
+      const msg = (body && typeof body === 'object' && (body.error || body.message)) || ''
+      return { title: msg || '请求失败', status }
     }
     if (ax.code === 'ECONNABORTED') {
-      return { type: 'https://ownblog.dev/problems/timeout', title: '请求超时', status: 408 }
+      return { title: '请求超时', status: 408 }
     }
-    return {
-      type: 'https://ownblog.dev/problems/network',
-      title: '网络异常，请稍后重试',
-      status: ax.response?.status ?? 0,
-    }
+    return { title: '网络异常，请稍后重试', status: 0 }
   }
-  return { type: 'https://ownblog.dev/problems/unknown', title: '未知错误', status: 0 }
+  return { title: '未知错误', status: 0 }
 }
 
 http.interceptors.response.use(

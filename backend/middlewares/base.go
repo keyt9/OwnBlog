@@ -13,7 +13,7 @@ import (
 	"ownblog/utils"
 )
 
-// Recovery 兜住 panic。返回 500 + problem+json，绝不把堆栈吐给前端。
+// Recovery 兜住 panic。返回 500 + 通用文案，绝不把堆栈吐给前端。
 func Recovery() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		defer func() {
@@ -24,7 +24,7 @@ func Recovery() gin.HandlerFunc {
 					zap.String("trace_id", c.GetString(utils.TraceKey)),
 					zap.ByteString("stack", debug.Stack()),
 				)
-				utils.Fail(c, utils.ErrInternal)
+				c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "服务暂时不可用"})
 			}
 		}()
 		c.Next()

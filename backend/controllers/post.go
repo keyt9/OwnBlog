@@ -1,6 +1,8 @@
 package controllers
 
 import (
+	"net/http"
+
 	"github.com/gin-gonic/gin"
 
 	"ownblog/models"
@@ -16,7 +18,7 @@ func PostList(c *gin.Context) {
 		q = models.ListPostsQuery{}
 	}
 	if msg := q.Validate(); msg != "" {
-		utils.FailDetail(c, utils.ErrInvalidParam, msg)
+		c.JSON(http.StatusBadRequest, gin.H{"error": msg})
 		return
 	}
 	q.Normalize()
@@ -29,11 +31,12 @@ func PostList(c *gin.Context) {
 
 	items, total, err := models.ListPosts(c.Request.Context(), &q)
 	if err != nil {
-		utils.Fail(c, err)
+		status, msg := utils.ErrorStatus(err)
+		c.JSON(status, gin.H{"error": msg})
 		return
 	}
 
-	utils.OK(c, gin.H{
+	c.JSON(http.StatusOK, gin.H{
 		"items":      items,
 		"pagination": q.Build(total, len(items)),
 	})
@@ -43,42 +46,43 @@ func PostList(c *gin.Context) {
 func PostDetail(c *gin.Context) {
 	var q models.DetailQuery
 	if err := c.ShouldBindJSON(&q); err != nil {
-		utils.FailDetail(c, utils.ErrInvalidParam, "请求体不是合法 JSON")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请求体不是合法 JSON"})
 		return
 	}
 	if msg := q.Validate(); msg != "" {
-		utils.FailDetail(c, utils.ErrInvalidParam, msg)
+		c.JSON(http.StatusBadRequest, gin.H{"error": msg})
 		return
 	}
 
 	detail, err := models.GetPostDetail(c.Request.Context(), q.IDOrSlug, utils.UID(c))
 	if err != nil {
-		utils.Fail(c, err)
+		status, msg := utils.ErrorStatus(err)
+		c.JSON(status, gin.H{"error": msg})
 		return
 	}
 
 	models.TouchView(c.Request.Context(), detail.ID)
-	utils.OK(c, detail)
+	c.JSON(http.StatusOK, detail)
 }
 
 // CategoryList 处理 POST /api/v1/categories/list。
 func CategoryList(c *gin.Context) {
 	rows, err := models.ListCategories(c.Request.Context())
 	if err != nil {
-		utils.Fail(c, utils.ErrInternal.WithErr(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "服务暂时不可用"})
 		return
 	}
-	utils.OK(c, gin.H{"items": rows})
+	c.JSON(http.StatusOK, gin.H{"items": rows})
 }
 
 // TagList 处理 POST /api/v1/tags/list。
 func TagList(c *gin.Context) {
 	rows, err := models.ListTags(c.Request.Context())
 	if err != nil {
-		utils.Fail(c, utils.ErrInternal.WithErr(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "服务暂时不可用"})
 		return
 	}
-	utils.OK(c, gin.H{"items": rows})
+	c.JSON(http.StatusOK, gin.H{"items": rows})
 }
 
 // SiteDetail 处理 POST /api/v1/site/detail。返回站点配置与是否开放注册。
@@ -86,5 +90,5 @@ func SiteDetail(c *gin.Context) {
 	ctx := c.Request.Context()
 	site := models.GetSetting(ctx, "site_info")
 	flags := models.GetSetting(ctx, "feature_flags")
-	utils.OK(c, gin.H{"site": rawJSON(site), "features": rawJSON(flags)})
+	c.JSON(http.StatusOK, gin.H{"site": rawJSON(site), "features": rawJSON(flags)})
 }
