@@ -34,14 +34,15 @@ func Sign(uid int64, kind, secret string, ttl time.Duration, issuer string) (str
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secret))
 }
 
-// Parse 校验并解析 token，同时检查 kind 是否匹配。
-func Parse(tokenStr, secret, wantKind string) (*Claims, error) {
+// Parse 校验并解析 token，同时检查 kind 与 issuer 是否匹配。
+// issuer 由调用方从配置传入，必须与 Sign 时一致，否则改配置会让存量 token 全部失效。
+func Parse(tokenStr, secret, wantKind, issuer string) (*Claims, error) {
 	token, err := jwt.ParseWithClaims(tokenStr, &Claims{}, func(t *jwt.Token) (any, error) {
 		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, ErrUnauthorized.WithDetail("签名算法不匹配")
 		}
 		return []byte(secret), nil
-	}, jwt.WithIssuer("ownblog"), jwt.WithLeeway(30*time.Second))
+	}, jwt.WithIssuer(issuer), jwt.WithLeeway(30*time.Second))
 	if err != nil {
 		return nil, ErrUnauthorized.WithDetail("登录状态已失效，请重新登录").WithErr(err)
 	}

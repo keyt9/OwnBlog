@@ -46,18 +46,18 @@ func ListSkills(ctx context.Context) ([]SkillItem, error) {
 
 // ProjectItem 是作品卡出参（不含正文）。
 type ProjectItem struct {
-	ID          int64      `json:"id"`
-	Slug        string     `json:"slug"`
-	Name        string     `json:"name"`
-	Summary     string     `json:"summary"`
-	CoverURL    string     `json:"coverUrl"`
-	Role        string     `json:"role"`
-	TechStack   string     `json:"techStack"`
-	RepoURL     string     `json:"repoUrl"`
-	DemoURL     string     `json:"demoUrl"`
-	IsFeatured  bool       `json:"isFeatured"`
-	StartedAt   *time.Time `json:"startedAt"`
-	EndedAt     *time.Time `json:"endedAt"`
+	ID         int64      `json:"id"`
+	Slug       string     `json:"slug"`
+	Name       string     `json:"name"`
+	Summary    string     `json:"summary"`
+	CoverURL   string     `json:"coverUrl"`
+	Role       string     `json:"role"`
+	TechStack  string     `json:"techStack"`
+	RepoURL    string     `json:"repoUrl"`
+	DemoURL    string     `json:"demoUrl"`
+	IsFeatured bool       `json:"isFeatured"`
+	StartedAt  *time.Time `json:"startedAt"`
+	EndedAt    *time.Time `json:"endedAt"`
 }
 
 // ListProjects 列作品。onlyFeatured=true 时只返回标了「重点」的（首页用）。

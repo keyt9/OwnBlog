@@ -14,10 +14,10 @@ import (
 
 // 评论状态。与 schema.sql 的 CHECK 一致。
 const (
-	CommentPending  int16 = 0
-	CommentNormal   int16 = 1
-	CommentHidden   int16 = 2
-	CommentDeleted  int16 = 3
+	CommentPending int16 = 0
+	CommentNormal  int16 = 1
+	CommentHidden  int16 = 2
+	CommentDeleted int16 = 3
 )
 
 // Comment 对应 comments 表。只做两级：顶层 + 楼中楼，不再无限嵌套。
@@ -139,17 +139,17 @@ func CreateComment(ctx context.Context, req *CreateCommentReq, uid int64, isAdmi
 // 规则：只返回 status=1；作者自己能看到自己待审的那条（带 status 标记）。
 func ListComments(ctx context.Context, postID int64, viewerID int64) ([]CommentItem, error) {
 	type row struct {
-		ID          int64          `gorm:"column:id"`
-		Content     string         `gorm:"column:content"`
-		Status      int16          `gorm:"column:status"`
-		LikeCount   int64          `gorm:"column:like_count"`
-		CreatedAt   time.Time      `gorm:"column:created_at"`
-		UserID      int64          `gorm:"column:user_id"`
-		Nickname    string         `gorm:"column:nickname"`
-		AvatarURL   string         `gorm:"column:avatar_url"`
-		ParentID    *int64         `gorm:"column:parent_id"`
-		RootID      *int64         `gorm:"column:root_id"`
-		ReplyToName string         `gorm:"column:reply_to_name"`
+		ID          int64     `gorm:"column:id"`
+		Content     string    `gorm:"column:content"`
+		Status      int16     `gorm:"column:status"`
+		LikeCount   int64     `gorm:"column:like_count"`
+		CreatedAt   time.Time `gorm:"column:created_at"`
+		UserID      int64     `gorm:"column:user_id"`
+		Nickname    string    `gorm:"column:nickname"`
+		AvatarURL   string    `gorm:"column:avatar_url"`
+		ParentID    *int64    `gorm:"column:parent_id"`
+		RootID      *int64    `gorm:"column:root_id"`
+		ReplyToName string    `gorm:"column:reply_to_name"`
 	}
 	var rows []row
 	err := global.DB.WithContext(ctx).Raw(`

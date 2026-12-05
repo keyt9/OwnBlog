@@ -2,10 +2,7 @@ package models
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -52,7 +49,7 @@ func (r *CreatePostReq) Validate() string {
 	if r.Status != PostDraft && r.Status != PostPublished && r.Status != PostArchived {
 		return "status 只能是 0、1、2"
 	}
-	if r.Visibility < 0 || r.Visibility > 2 {
+	if r.Visibility != VisibilityPublic && r.Visibility != VisibilityLogin && r.Visibility != VisibilityPrivate {
 		return "visibility 只能是 0、1、2"
 	}
 	return ""
@@ -66,32 +63,10 @@ func (r *UpdatePostReq) Validate() string {
 	return r.CreatePostReq.Validate()
 }
 
-// SuggestSlug 生成 URL 友好短链。
-// 中文标题没法直接转 slug（音译不可靠），退化成「日期 + 随机后缀」，
-// 让用户之后自己改成有意义的英文短链。
+// SuggestSlug 生成文章 URL 短链，带日期前缀。
+// 中文标题没法可靠音译，过滤后为空时退化成「日期 + 随机后缀」。
 func SuggestSlug(title string) string {
-	now := time.Now().UTC()
-	base := now.Format("20060102")
-	suffix := make([]byte, 3)
-	_, _ = rand.Read(suffix)
-
-	// 纯 ASCII 标题就取字母数字
-	var b strings.Builder
-	for _, r := range strings.ToLower(title) {
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
-			b.WriteRune(r)
-		} else if r == ' ' || r == '-' || r == '_' {
-			b.WriteRune('-')
-		}
-		if b.Len() >= 40 {
-			break
-		}
-	}
-	clean := strings.Trim(b.String(), "-")
-	if clean != "" {
-		return base + "-" + clean
-	}
-	return fmt.Sprintf("post-%s-%s", base, hex.EncodeToString(suffix))
+	return utils.SlugFromName(title, "post", true)
 }
 
 // CreatePost 建文章：渲染 Markdown、算字数与阅读时长、写标签，全部在一个事务里。
@@ -142,7 +117,7 @@ func CreatePost(ctx context.Context, req *CreatePostReq, authorID int64) (*Post,
 		return replaceTags(tx, p.ID, req.TagIDs)
 	})
 	if err != nil {
-		if isUniqueViolation(err) {
+		if utils.IsUniqueViolation(err) {
 			return nil, utils.ErrConflict.WithDetail("slug「" + slug + "」已被占用，换一个")
 		}
 		return nil, utils.ErrInternal.WithErr(err)
@@ -213,7 +188,7 @@ func UpdatePost(ctx context.Context, req *UpdatePostReq, uid int64, canAny bool)
 		return replaceTags(tx, p.ID, req.TagIDs)
 	})
 	if err != nil {
-		if isUniqueViolation(err) {
+		if utils.IsUniqueViolation(err) {
 			return nil, utils.ErrConflict.WithDetail("slug「" + slug + "」已被占用，换一个")
 		}
 		return nil, utils.ErrInternal.WithErr(err)
@@ -275,7 +250,9 @@ func GetPostForEdit(ctx context.Context, id int64) (map[string]any, error) {
 	}
 
 	var tagIDs []int64
-	global.DB.WithContext(ctx).Raw(`SELECT tag_id FROM post_tags WHERE post_id = ?`, p.ID).Scan(&tagIDs)
+	if err := global.DB.WithContext(ctx).Raw(`SELECT tag_id FROM post_tags WHERE post_id = ?`, p.ID).Scan(&tagIDs).Error; err != nil {
+		global.LOG.Warn("取文章标签 id 失败", zapErr(err))
+	}
 	if tagIDs == nil {
 		tagIDs = []int64{}
 	}
@@ -316,13 +293,4 @@ func replaceTags(tx *gorm.DB, postID int64, tagIDs []int64) error {
 		}
 	}
 	return nil
-}
-
-// isUniqueViolation 判断是否唯一约束冲突（PG 错误码 23505）。
-func isUniqueViolation(err error) bool {
-	if err == nil {
-		return false
-	}
-	msg := err.Error()
-	return strings.Contains(msg, "23505") || strings.Contains(msg, "duplicate key value")
 }

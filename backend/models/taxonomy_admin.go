@@ -2,8 +2,7 @@ package models
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
+	"strconv"
 	"strings"
 
 	"ownblog/global"
@@ -25,30 +24,6 @@ type TagReq struct {
 	Slug string `json:"slug"`
 }
 
-// slugFromName 把名字转成 slug。中文没有可靠音译，退化成随机后缀，
-// 让用户之后自己改成有意义的英文。
-func slugFromName(name, prefix string) string {
-	var b strings.Builder
-	for _, r := range strings.ToLower(name) {
-		switch {
-		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
-			b.WriteRune(r)
-		case r == ' ' || r == '-' || r == '_' || r == '/':
-			b.WriteRune('-')
-		}
-		if b.Len() >= 30 {
-			break
-		}
-	}
-	clean := strings.Trim(b.String(), "-")
-	if clean != "" {
-		return clean
-	}
-	buf := make([]byte, 4)
-	_, _ = rand.Read(buf)
-	return prefix + "-" + hex.EncodeToString(buf)
-}
-
 // CreateCategory 建分类。
 func CreateCategory(ctx context.Context, req *CategoryReq) (*Category, error) {
 	req.Name = strings.TrimSpace(req.Name)
@@ -61,7 +36,7 @@ func CreateCategory(ctx context.Context, req *CategoryReq) (*Category, error) {
 
 	slug := strings.TrimSpace(req.Slug)
 	if slug == "" {
-		slug = slugFromName(req.Name, "cat")
+		slug = utils.SlugFromName(req.Name, "cat", false)
 	}
 	if !utils.IsValidSlug(slug) {
 		return nil, utils.ErrInvalidParam.WithDetail("slug 只能用小写字母、数字、连字符")
@@ -69,7 +44,7 @@ func CreateCategory(ctx context.Context, req *CategoryReq) (*Category, error) {
 
 	c := &Category{Name: req.Name, Slug: slug, Description: req.Description, Sort: req.Sort}
 	if err := global.DB.WithContext(ctx).Create(c).Error; err != nil {
-		if isUniqueViolation(err) {
+		if utils.IsUniqueViolation(err) {
 			return nil, utils.ErrConflict.WithDetail("slug「" + slug + "」已被占用")
 		}
 		return nil, utils.ErrInternal.WithErr(err)
@@ -95,7 +70,7 @@ func UpdateCategory(ctx context.Context, req *CategoryReq) error {
 	}
 	if err := global.DB.WithContext(ctx).Model(&Category{}).
 		Where("id = ?", req.ID).Updates(updates).Error; err != nil {
-		if isUniqueViolation(err) {
+		if utils.IsUniqueViolation(err) {
 			return utils.ErrConflict.WithDetail("slug 已被占用")
 		}
 		return utils.ErrInternal.WithErr(err)
@@ -111,7 +86,7 @@ func DeleteCategory(ctx context.Context, id int64) error {
 		return utils.ErrInternal.WithErr(err)
 	}
 	if n > 0 {
-		return utils.ErrConflict.WithDetail("还有 " + itoa(n) + " 篇文章在这个分类下，先移走再删")
+		return utils.ErrConflict.WithDetail("还有 " + strconv.FormatInt(n, 10) + " 篇文章在这个分类下，先移走再删")
 	}
 	if err := global.DB.WithContext(ctx).Delete(&Category{}, id).Error; err != nil {
 		return utils.ErrInternal.WithErr(err)
@@ -127,7 +102,7 @@ func CreateTag(ctx context.Context, req *TagReq) (*Tag, error) {
 	}
 	slug := strings.TrimSpace(req.Slug)
 	if slug == "" {
-		slug = slugFromName(req.Name, "tag")
+		slug = utils.SlugFromName(req.Name, "tag", false)
 	}
 	if !utils.IsValidSlug(slug) {
 		return nil, utils.ErrInvalidParam.WithDetail("slug 只能用小写字母、数字、连字符")
@@ -135,7 +110,7 @@ func CreateTag(ctx context.Context, req *TagReq) (*Tag, error) {
 
 	t := &Tag{Name: req.Name, Slug: slug}
 	if err := global.DB.WithContext(ctx).Create(t).Error; err != nil {
-		if isUniqueViolation(err) {
+		if utils.IsUniqueViolation(err) {
 			return nil, utils.ErrConflict.WithDetail("标签「" + req.Name + "」或其 slug 已存在")
 		}
 		return nil, utils.ErrInternal.WithErr(err)
@@ -157,7 +132,7 @@ func UpdateTag(ctx context.Context, req *TagReq) error {
 	}
 	if err := global.DB.WithContext(ctx).Model(&Tag{}).
 		Where("id = ?", req.ID).Updates(updates).Error; err != nil {
-		if isUniqueViolation(err) {
+		if utils.IsUniqueViolation(err) {
 			return utils.ErrConflict.WithDetail("slug 已被占用")
 		}
 		return utils.ErrInternal.WithErr(err)
@@ -171,19 +146,4 @@ func DeleteTag(ctx context.Context, id int64) error {
 		return utils.ErrInternal.WithErr(err)
 	}
 	return nil
-}
-
-// itoa 小工具，避免为了一个数字引入 strconv。
-func itoa(n int64) string {
-	if n == 0 {
-		return "0"
-	}
-	var buf [20]byte
-	i := len(buf)
-	for n > 0 {
-		i--
-		buf[i] = byte('0' + n%10)
-		n /= 10
-	}
-	return string(buf[i:])
 }

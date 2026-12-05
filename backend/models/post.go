@@ -19,6 +19,13 @@ const (
 	PostArchived  int16 = 2
 )
 
+// 文章可见性常量。与 schema.sql 的 ck_posts_visibility 一致。
+const (
+	VisibilityPublic  int16 = 0 // 所有人可见
+	VisibilityLogin   int16 = 1 // 登录可见
+	VisibilityPrivate int16 = 2 // 私密
+)
+
 // Post 对应 posts 表。content_html 冗余存一份，避免每次列表都跑 Markdown。
 type Post struct {
 	ID           int64          `gorm:"primaryKey" json:"id"`
@@ -50,22 +57,22 @@ func (Post) TableName() string { return "posts" }
 
 // PostListItem 是列表项：不带正文，减小响应体。
 type PostListItem struct {
-	ID          int64      `json:"id"`
-	Slug        string     `json:"slug"`
-	Title       string     `json:"title"`
-	Summary     string     `json:"summary"`
-	CoverURL    string     `json:"coverUrl"`
-	CategoryID  *int64     `json:"categoryId"`
-	Category    string     `json:"category,omitempty"`
-	Tags        []string   `json:"tags"`
-	ViewCount   int64      `json:"viewCount"`
-	LikeCount   int64      `json:"likeCount"`
-	CommentCount int64     `json:"commentCount"`
-	ReadingTime int        `json:"readingTime"`
-	IsPinned    bool       `json:"isPinned"`
-	Status      int16      `json:"status"`
-	PublishedAt *time.Time `json:"publishedAt"`
-	UpdatedAt   *time.Time `json:"updatedAt"`
+	ID           int64      `json:"id"`
+	Slug         string     `json:"slug"`
+	Title        string     `json:"title"`
+	Summary      string     `json:"summary"`
+	CoverURL     string     `json:"coverUrl"`
+	CategoryID   *int64     `json:"categoryId"`
+	Category     string     `json:"category,omitempty"`
+	Tags         []string   `json:"tags"`
+	ViewCount    int64      `json:"viewCount"`
+	LikeCount    int64      `json:"likeCount"`
+	CommentCount int64      `json:"commentCount"`
+	ReadingTime  int        `json:"readingTime"`
+	IsPinned     bool       `json:"isPinned"`
+	Status       int16      `json:"status"`
+	PublishedAt  *time.Time `json:"publishedAt"`
+	UpdatedAt    *time.Time `json:"updatedAt"`
 }
 
 // PostDetail 是详情：带正文与作者。
@@ -175,7 +182,9 @@ func fillTagsAndCategory(ctx context.Context, rows []PostListItem) error {
 			Name string `gorm:"column:name"`
 		}
 		var cats []catRow
-		global.DB.WithContext(ctx).Raw(`SELECT id, name FROM categories WHERE id IN ?`, catIDs).Scan(&cats)
+		if err := global.DB.WithContext(ctx).Raw(`SELECT id, name FROM categories WHERE id IN ?`, catIDs).Scan(&cats).Error; err != nil {
+			global.LOG.Warn("批量取分类名失败", zapErr(err))
+		}
 		for _, c := range cats {
 			catMap[c.ID] = c.Name
 		}
@@ -228,31 +237,41 @@ func GetPostDetail(ctx context.Context, idOrSlug string, uid int64) (*PostDetail
 	}
 	if p.CategoryID != nil {
 		var name string
-		global.DB.WithContext(ctx).Raw(`SELECT name FROM categories WHERE id = ?`, *p.CategoryID).Scan(&name)
+		if err := global.DB.WithContext(ctx).Raw(`SELECT name FROM categories WHERE id = ?`, *p.CategoryID).Scan(&name).Error; err != nil {
+			global.LOG.Warn("取文章分类名失败", zapErr(err))
+		}
 		d.Category = name
 	}
-	global.DB.WithContext(ctx).Raw(`
+	if err := global.DB.WithContext(ctx).Raw(`
 		SELECT t.name FROM post_tags pt JOIN tags t ON t.id = pt.tag_id
-		WHERE pt.post_id = ?`, p.ID).Scan(&d.Tags)
+		WHERE pt.post_id = ?`, p.ID).Scan(&d.Tags).Error; err != nil {
+		global.LOG.Warn("取文章标签失败", zapErr(err))
+	}
 
 	if uid > 0 {
 		var liked bool
-		global.DB.WithContext(ctx).Raw(
+		if err := global.DB.WithContext(ctx).Raw(
 			`SELECT EXISTS (SELECT 1 FROM likes WHERE user_id = ? AND target_type = 1 AND target_id = ?)`,
-			uid, p.ID).Scan(&liked)
+			uid, p.ID).Scan(&liked).Error; err != nil {
+			global.LOG.Warn("查询点赞状态失败", zapErr(err))
+		}
 		d.Liked = liked
 	}
 
 	// 上下篇：按发布时间相邻
 	var prev, next string
-	global.DB.WithContext(ctx).Raw(`
+	if err := global.DB.WithContext(ctx).Raw(`
 		SELECT slug FROM posts
-		WHERE status = 1 AND deleted_at IS NULL AND published_at < ?
-		ORDER BY published_at DESC LIMIT 1`, p.PublishedAt).Scan(&prev)
-	global.DB.WithContext(ctx).Raw(`
+		WHERE status = ? AND deleted_at IS NULL AND published_at < ?
+		ORDER BY published_at DESC LIMIT 1`, PostPublished, p.PublishedAt).Scan(&prev).Error; err != nil {
+		global.LOG.Warn("查上一篇失败", zapErr(err))
+	}
+	if err := global.DB.WithContext(ctx).Raw(`
 		SELECT slug FROM posts
-		WHERE status = 1 AND deleted_at IS NULL AND published_at > ?
-		ORDER BY published_at ASC LIMIT 1`, p.PublishedAt).Scan(&next)
+		WHERE status = ? AND deleted_at IS NULL AND published_at > ?
+		ORDER BY published_at ASC LIMIT 1`, PostPublished, p.PublishedAt).Scan(&next).Error; err != nil {
+		global.LOG.Warn("查下一篇失败", zapErr(err))
+	}
 	d.PrevSlug, d.NextSlug = prev, next
 
 	return d, nil

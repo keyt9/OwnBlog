@@ -1,8 +1,11 @@
 package utils
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"math"
 	"strings"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -23,11 +26,11 @@ func CheckPassword(hash, plain string) bool {
 
 // Pagination 是列表接口的通用出参。
 type Pagination struct {
-	Page       int  `json:"page"`
-	PerPage    int  `json:"perPage"`
+	Page       int   `json:"page"`
+	PerPage    int   `json:"perPage"`
 	Total      int64 `json:"total,omitempty"`
-	TotalPages int  `json:"totalPages,omitempty"`
-	HasNext    bool `json:"hasNext"`
+	TotalPages int   `json:"totalPages,omitempty"`
+	HasNext    bool  `json:"hasNext"`
 }
 
 // PageQuery 是列表接口的通用入参，从 body 里打平取。
@@ -79,6 +82,35 @@ var sortWhitelist = map[string]string{
 	"likeCount":   "like_count",
 	"sort":        "sort",
 	"lastSeen":    "last_seen",
+}
+
+// SlugFromName 把名字转成 URL 友好的 slug：保留 ASCII 字母数字，其余分隔符转连字符。
+// 中文没有可靠音译，过滤后为空时用 prefix + 随机后缀兜底。
+// withDate 为真时给结果加 UTC 日期前缀（文章用），分类/标签不需要。
+func SlugFromName(name, prefix string, withDate bool) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(name) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			b.WriteRune(r)
+		case r == ' ' || r == '-' || r == '_' || r == '/':
+			b.WriteRune('-')
+		}
+		if b.Len() >= 30 {
+			break
+		}
+	}
+	clean := strings.Trim(b.String(), "-")
+	date := ""
+	if withDate {
+		date = time.Now().UTC().Format("20060102") + "-"
+	}
+	if clean != "" {
+		return date + clean
+	}
+	buf := make([]byte, 4)
+	_, _ = rand.Read(buf)
+	return date + prefix + "-" + hex.EncodeToString(buf)
 }
 
 // SortItem 是 body 里 sort 数组的一项。

@@ -4,8 +4,6 @@ import (
 	"context"
 	"time"
 
-	"gorm.io/gorm"
-
 	"ownblog/global"
 )
 
@@ -44,27 +42,22 @@ func (Setting) TableName() string { return "settings" }
 // ListCategories 取全部分类，按 sort 升序。
 func ListCategories(ctx context.Context) ([]Category, error) {
 	var rows []Category
-	err := globalDB(ctx).Order("sort ASC, id ASC").Find(&rows).Error
+	err := global.DB.WithContext(ctx).Order("sort ASC, id ASC").Find(&rows).Error
 	return rows, err
 }
 
 // ListTags 取全部标签。
 func ListTags(ctx context.Context) ([]Tag, error) {
 	var rows []Tag
-	err := globalDB(ctx).Order("id ASC").Find(&rows).Error
+	err := global.DB.WithContext(ctx).Order("id ASC").Find(&rows).Error
 	return rows, err
 }
 
 // GetSetting 读一条配置，找不到返回空字符串。
 func GetSetting(ctx context.Context, key string) string {
 	var s Setting
-	if err := globalDB(ctx).Where("key = ?", key).First(&s).Error; err != nil {
+	if err := global.DB.WithContext(ctx).Where("key = ?", key).First(&s).Error; err != nil {
 		return ""
 	}
 	return s.Value
-}
-
-// globalDB 小helper，避免每个函数都写 global.DB.WithContext(ctx)。
-func globalDB(ctx context.Context) *gorm.DB {
-	return global.DB.WithContext(ctx)
 }

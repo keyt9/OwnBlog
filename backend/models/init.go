@@ -27,7 +27,7 @@ func InitDB() *gorm.DB {
 	}
 
 	db, err := gorm.Open(postgres.Open(cfg.DSN()), &gorm.Config{
-		Logger: gormlogger.Default.LogMode(logLevel),
+		Logger:  gormlogger.Default.LogMode(logLevel),
 		NowFunc: func() time.Time { return time.Now().UTC() },
 	})
 	if err != nil {
@@ -114,21 +114,27 @@ func SeedBaseData() {
 			return
 		}
 		// 绑 super_admin
-		global.DB.WithContext(ctx).Exec(`
+		if err := global.DB.WithContext(ctx).Exec(`
 			INSERT INTO user_roles (user_id, role_id)
 			SELECT ?, id FROM roles WHERE code = 'super_admin'
-			ON CONFLICT DO NOTHING`, u.ID)
+			ON CONFLICT DO NOTHING`, u.ID).Error; err != nil {
+			global.LOG.Warn("绑定 super_admin 角色失败", zap.Error(err))
+		}
 		global.LOG.Info("已创建管理员账号", zap.String("username", username))
 	}
 
 	// 站点配置兜底（seed.sql 没跑时也能启动）
 	var n int64
-	global.DB.WithContext(ctx).Model(&Setting{}).Where("key = ?", "site_info").Count(&n)
+	if err := global.DB.WithContext(ctx).Model(&Setting{}).Where("key = ?", "site_info").Count(&n).Error; err != nil {
+		global.LOG.Warn("查询站点配置失败", zap.Error(err))
+	}
 	if n == 0 {
-		global.DB.WithContext(ctx).Create(&Setting{
+		if err := global.DB.WithContext(ctx).Create(&Setting{
 			Key:         "site_info",
 			Value:       `{"title":"OwnBlog","subtitle":"写代码，也写生活","author":"站长","description":"","keywords":[],"icp":"","social":{"github":"","email":"","juejin":""}}`,
 			Description: "站点基本信息",
-		})
+		}).Error; err != nil {
+			global.LOG.Warn("写入站点配置兜底失败", zap.Error(err))
+		}
 	}
 }
