@@ -1,7 +1,7 @@
 import { request, token } from '@/utils/request'
 import type { Author, LoginResult } from '@/types/api'
 
-export const authApi = {
+export const authenticationApi = {
   async login(account: string, password: string): Promise<LoginResult> {
     const data = await request<LoginResult>({
       method: 'POST',

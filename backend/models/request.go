@@ -54,14 +54,14 @@ func (q *DetailQuery) Validate() string {
 	return ""
 }
 
-// LoginReq 是 POST /sessions/create 的 body。
-type LoginReq struct {
+// LoginRequest 是 POST /sessions/create 的 body。
+type LoginRequest struct {
 	Account  string `json:"account"`
 	Password string `json:"password"`
 }
 
 // Validate 登录入参校验。密码不剪空格（空格可以是密码的一部分）。
-func (q *LoginReq) Validate() string {
+func (q *LoginRequest) Validate() string {
 	q.Account = strings.TrimSpace(q.Account)
 	if q.Account == "" || q.Password == "" {
 		return "账号和密码都不能为空"

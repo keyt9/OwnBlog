@@ -15,7 +15,7 @@ import (
 // SessionCreate 处理 POST /api/v1/sessions/create（登录）。
 // 注意 bcrypt 单次约 250ms，这个接口必须在路由层挂限流，否则就是 CPU 放大器。
 func SessionCreate(c *gin.Context) {
-	var req models.LoginReq
+	var req models.LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "请求体不是合法 JSON"})
 		return
@@ -76,14 +76,14 @@ func SessionCreate(c *gin.Context) {
 // Profile 处理 POST /api/v1/users/profile（当前用户信息）。
 func Profile(c *gin.Context) {
 	ctx := c.Request.Context()
-	uid := utils.UID(c)
+	userID := utils.UserID(c)
 
 	var u models.User
-	if err := global.DB.WithContext(ctx).First(&u, uid).Error; err != nil {
+	if err := global.DB.WithContext(ctx).First(&u, userID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "用户不存在"})
 		return
 	}
-	perms, err := models.PermissionsOf(ctx, uid)
+	perms, err := models.PermissionsOf(ctx, userID)
 	if err != nil {
 		status, msg := utils.ErrorStatus(err)
 		c.JSON(status, gin.H{"error": msg})

@@ -53,8 +53,8 @@ type CommentItem struct {
 	Replies     []CommentItem `json:"replies,omitempty"`
 }
 
-// CreateCommentReq 是发评论入参。
-type CreateCommentReq struct {
+// CreateCommentRequest 是发评论入参。
+type CreateCommentRequest struct {
 	PostID   int64  `json:"postId"`
 	ParentID *int64 `json:"parentId"`
 	ReplyTo  *int64 `json:"replyTo"`
@@ -62,7 +62,7 @@ type CreateCommentReq struct {
 }
 
 // Validate 校验。长度上限与表定义一致，避免写到库里才报错。
-func (r *CreateCommentReq) Validate() string {
+func (r *CreateCommentRequest) Validate() string {
 	r.Content = strings.TrimSpace(r.Content)
 	if r.PostID <= 0 {
 		return "postId 不能为空"
@@ -77,7 +77,7 @@ func (r *CreateCommentReq) Validate() string {
 }
 
 // CreateComment 写评论。默认待审（评论先审后发），站长本人发的一律直接通过。
-func CreateComment(ctx context.Context, req *CreateCommentReq, uid int64, isAdmin bool) (*Comment, error) {
+func CreateComment(ctx context.Context, req *CreateCommentRequest, userID int64, isAdmin bool) (*Comment, error) {
 	// 文章必须存在且已发布，否则不允许评论
 	var post Post
 	if err := global.DB.WithContext(ctx).
@@ -94,7 +94,7 @@ func CreateComment(ctx context.Context, req *CreateCommentReq, uid int64, isAdmi
 
 	c := &Comment{
 		PostID:   req.PostID,
-		UserID:   uid,
+		UserID:   userID,
 		ParentID: req.ParentID,
 		ReplyTo:  req.ReplyTo,
 		Content:  req.Content,
@@ -133,7 +133,7 @@ func CreateComment(ctx context.Context, req *CreateCommentReq, uid int64, isAdmi
 	return c, nil
 }
 
-// ListComments 取某篇文章的评论树。不传 uid 表示未登录。
+// ListComments 取某篇文章的评论树。不传 userID 表示未登录。
 // 规则：只返回 status=1；作者自己能看到自己待审的那条（带 status 标记）。
 func ListComments(ctx context.Context, postID int64, viewerID int64) ([]CommentItem, error) {
 	type row struct {
@@ -199,7 +199,7 @@ func ListComments(ctx context.Context, postID int64, viewerID int64) ([]CommentI
 }
 
 func toCommentItem(id int64, content string, status int16, likes int64, created time.Time,
-	uid int64, nickname, avatar, replyToName string) CommentItem {
+	userID int64, nickname, avatar, replyToName string) CommentItem {
 	it := CommentItem{
 		ID:          id,
 		Content:     content,
@@ -208,7 +208,7 @@ func toCommentItem(id int64, content string, status int16, likes int64, created 
 		CreatedAt:   created.Format(time.RFC3339),
 		ReplyToName: replyToName,
 	}
-	it.Author.ID = uid
+	it.Author.ID = userID
 	it.Author.Nickname = nickname
 	it.Author.AvatarURL = avatar
 	return it
@@ -283,8 +283,8 @@ func ModerateComment(ctx context.Context, id int64, status int16) error {
 		return err
 	}
 	updates := map[string]any{"status": status, "updated_at": time.Now().UTC()}
-	if uid := auditUID(ctx); uid != nil {
-		updates["updated_by"] = *uid // Updates(map) 不触发 hook，这里显式补操作人
+	if userID := auditUserID(ctx); userID != nil {
+		updates["updated_by"] = *userID // Updates(map) 不触发 hook，这里显式补操作人
 	}
 	if err := global.DB.WithContext(ctx).Model(&Comment{}).
 		Where("id = ?", id).Updates(updates).Error; err != nil {
@@ -307,9 +307,9 @@ func DeleteComment(ctx context.Context, id int64) error {
 		"updated_at": now,
 		"deleted_at": now,
 	}
-	if uid := auditUID(ctx); uid != nil {
-		updates["deleted_by"] = *uid
-		updates["updated_by"] = *uid
+	if userID := auditUserID(ctx); userID != nil {
+		updates["deleted_by"] = *userID
+		updates["updated_by"] = *userID
 	}
 	if err := global.DB.WithContext(ctx).Model(&Comment{}).
 		Where("id = ?", id).Updates(updates).Error; err != nil {

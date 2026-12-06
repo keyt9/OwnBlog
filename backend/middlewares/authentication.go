@@ -48,42 +48,42 @@ func isAllowedOrigin(origin string) bool {
 	return false
 }
 
-// OptionalAuth 有 token 就解析，没有也放行。用于"登录后多返回 liked"这类接口。
-func OptionalAuth() gin.HandlerFunc {
+// OptionalAuthentication 有 token 就解析，没有也放行。用于"登录后多返回 liked"这类接口。
+func OptionalAuthentication() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		uid, ok := parseUID(c)
+		userID, ok := parseUID(c)
 		if ok {
-			c.Set(utils.UIDKey, uid)
-			c.Request = c.Request.WithContext(models.WithAuditUID(c.Request.Context(), uid))
+			c.Set(utils.UserIDKey, userID)
+			c.Request = c.Request.WithContext(models.WithAuditUID(c.Request.Context(), userID))
 		}
 		c.Next()
 	}
 }
 
-// MustAuth 要求登录，失败直接 401。
-func MustAuth() gin.HandlerFunc {
+// RequireAuthentication 要求登录，失败直接 401。
+func RequireAuthentication() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		uid, ok := parseUID(c)
+		userID, ok := parseUID(c)
 		if !ok {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "请先登录"})
 			return
 		}
-		c.Set(utils.UIDKey, uid)
+		c.Set(utils.UserIDKey, userID)
 		// 把操作人写进 request context，model 层的 BeforeCreate/Update hook 靠它自动填 created_by/updated_by。
-		c.Request = c.Request.WithContext(models.WithAuditUID(c.Request.Context(), uid))
+		c.Request = c.Request.WithContext(models.WithAuditUID(c.Request.Context(), userID))
 		c.Next()
 	}
 }
 
-// RequirePerm 校验权限码。必须在 MustAuth 之后。
+// RequirePerm 校验权限码。必须在 RequireAuthentication 之后。
 func RequirePerm(code string) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		uid := utils.UID(c)
-		if uid == 0 {
+		userID := utils.UserID(c)
+		if userID == 0 {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "请先登录"})
 			return
 		}
-		if !models.HasPerm(c.Request.Context(), uid, code) {
+		if !models.HasPerm(c.Request.Context(), userID, code) {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "缺少权限：" + code})
 			return
 		}
@@ -101,5 +101,5 @@ func parseUID(c *gin.Context) (int64, bool) {
 	if err != nil {
 		return 0, false
 	}
-	return claims.UID, true
+	return claims.UserID, true
 }

@@ -12,9 +12,9 @@ import (
 	"ownblog/utils"
 )
 
-// CreatePostReq 是 POST /admin/posts/create 的 body。
+// CreatePostRequest 是 POST /admin/posts/create 的 body。
 // 入参统一放 models：controllers 要用、models 本身也要用，放 controllers 会循环依赖。
-type CreatePostReq struct {
+type CreatePostRequest struct {
 	Title        string  `json:"title"`
 	Slug         string  `json:"slug"`
 	Summary      string  `json:"summary"`
@@ -27,15 +27,15 @@ type CreatePostReq struct {
 	AllowComment *bool   `json:"allowComment"`
 }
 
-// UpdatePostReq 是更新入参。语义为「整表覆盖」：
+// UpdatePostRequest 是更新入参。语义为「整表覆盖」：
 // 前端提交完整表单，不传的字段按空值处理——否则分不清"没改"和"改成空"。
-type UpdatePostReq struct {
+type UpdatePostRequest struct {
 	ID int64 `json:"id"`
-	CreatePostReq
+	CreatePostRequest
 }
 
 // Validate 校验创建入参，返回第一条错误说明。
-func (r *CreatePostReq) Validate() string {
+func (r *CreatePostRequest) Validate() string {
 	r.Title = strings.TrimSpace(r.Title)
 	if r.Title == "" {
 		return "标题不能为空"
@@ -56,11 +56,11 @@ func (r *CreatePostReq) Validate() string {
 }
 
 // Validate 更新入参多一步 id 校验。
-func (r *UpdatePostReq) Validate() string {
+func (r *UpdatePostRequest) Validate() string {
 	if r.ID <= 0 {
 		return "id 不能为空"
 	}
-	return r.CreatePostReq.Validate()
+	return r.CreatePostRequest.Validate()
 }
 
 // SuggestSlug 生成文章 URL 短链，带日期前缀。
@@ -70,7 +70,7 @@ func SuggestSlug(title string) string {
 }
 
 // CreatePost 建文章：渲染 Markdown、算字数与阅读时长、写标签，全部在一个事务里。
-func CreatePost(ctx context.Context, req *CreatePostReq, authorID int64) (*Post, error) {
+func CreatePost(ctx context.Context, req *CreatePostRequest, authorID int64) (*Post, error) {
 	html, err := RenderMarkdown(req.ContentMD)
 	if err != nil {
 		return nil, utils.ErrInvalidParam.WithDetail("Markdown 渲染失败").WithErr(err)
@@ -126,7 +126,7 @@ func CreatePost(ctx context.Context, req *CreatePostReq, authorID int64) (*Post,
 }
 
 // UpdatePost 覆盖式更新。canAny 表示有 post:update 且能改别人文章（超管）。
-func UpdatePost(ctx context.Context, req *UpdatePostReq, uid int64, canAny bool) (*Post, error) {
+func UpdatePost(ctx context.Context, req *UpdatePostRequest, userID int64, canAny bool) (*Post, error) {
 	var p Post
 	if err := global.DB.WithContext(ctx).First(&p, req.ID).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -134,7 +134,7 @@ func UpdatePost(ctx context.Context, req *UpdatePostReq, uid int64, canAny bool)
 		}
 		return nil, utils.ErrInternal.WithErr(err)
 	}
-	if p.AuthorID != uid && !canAny {
+	if p.AuthorID != userID && !canAny {
 		return nil, utils.ErrNotFound.WithDetail("文章不存在")
 	}
 
@@ -180,8 +180,8 @@ func UpdatePost(ctx context.Context, req *UpdatePostReq, uid int64, canAny bool)
 		"published_at":  publishedAt,
 		"updated_at":    time.Now().UTC(),
 	}
-	if uid := auditUID(ctx); uid != nil {
-		updates["updated_by"] = *uid // Updates(map) 不触发 hook，显式补操作人
+	if userID := auditUserID(ctx); userID != nil {
+		updates["updated_by"] = *userID // Updates(map) 不触发 hook，显式补操作人
 	}
 
 	err = global.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -201,7 +201,7 @@ func UpdatePost(ctx context.Context, req *UpdatePostReq, uid int64, canAny bool)
 }
 
 // SetPostStatus 发布 / 下线 / 归档。canPublish 已在中间件校验过。
-func SetPostStatus(ctx context.Context, id int64, status int16, uid int64, canAny bool) error {
+func SetPostStatus(ctx context.Context, id int64, status int16, userID int64, canAny bool) error {
 	var p Post
 	if err := global.DB.WithContext(ctx).First(&p, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -209,7 +209,7 @@ func SetPostStatus(ctx context.Context, id int64, status int16, uid int64, canAn
 		}
 		return utils.ErrInternal.WithErr(err)
 	}
-	if p.AuthorID != uid && !canAny {
+	if p.AuthorID != userID && !canAny {
 		return utils.ErrNotFound.WithDetail("文章不存在")
 	}
 
@@ -218,7 +218,7 @@ func SetPostStatus(ctx context.Context, id int64, status int16, uid int64, canAn
 		now := time.Now().UTC()
 		updates["published_at"] = now
 	}
-	if id := auditUID(ctx); id != nil {
+	if id := auditUserID(ctx); id != nil {
 		updates["updated_by"] = *id
 	}
 	if err := global.DB.WithContext(ctx).Model(&Post{}).Where("id = ?", id).Updates(updates).Error; err != nil {
@@ -228,7 +228,7 @@ func SetPostStatus(ctx context.Context, id int64, status int16, uid int64, canAn
 }
 
 // DeletePost 软删除，进回收站。物理删除由清理任务在 30 天后处理。
-func DeletePost(ctx context.Context, id int64, uid int64, canAny bool) error {
+func DeletePost(ctx context.Context, id int64, userID int64, canAny bool) error {
 	var p Post
 	if err := global.DB.WithContext(ctx).First(&p, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -236,16 +236,16 @@ func DeletePost(ctx context.Context, id int64, uid int64, canAny bool) error {
 		}
 		return utils.ErrInternal.WithErr(err)
 	}
-	if p.AuthorID != uid && !canAny {
+	if p.AuthorID != userID && !canAny {
 		return utils.ErrNotFound.WithDetail("文章不存在")
 	}
 	// 软删进回收站：显式写 deleted_at（不物理删），同时补 deleted_by 审计。
 	// 不用 Delete(&Post{})：GORM 软删只更新 deleted_at，读不到结构体里的 deleted_by。
 	now := time.Now().UTC()
 	updates := map[string]any{"deleted_at": now, "updated_at": now}
-	if uid := auditUID(ctx); uid != nil {
-		updates["deleted_by"] = *uid
-		updates["updated_by"] = *uid
+	if userID := auditUserID(ctx); userID != nil {
+		updates["deleted_by"] = *userID
+		updates["updated_by"] = *userID
 	}
 	if err := global.DB.WithContext(ctx).Model(&Post{}).
 		Where("id = ? AND deleted_at IS NULL", p.ID).Updates(updates).Error; err != nil {

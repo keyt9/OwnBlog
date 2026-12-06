@@ -49,26 +49,26 @@ func Setup() *gin.Engine {
 		v1.POST("/sessions/create", controllers.SessionCreate)
 
 		// —— 文章（公开，带 token 时多返回 liked）——
-		posts := v1.Group("/posts", middlewares.OptionalAuth())
+		posts := v1.Group("/posts", middlewares.OptionalAuthentication())
 		{
 			posts.POST("/list", controllers.PostList)
 			posts.POST("/detail", controllers.PostDetail)
 		}
 
 		// —— 评论（公开读、登录写）——
-		v1.POST("/comments/list", middlewares.OptionalAuth(), controllers.CommentList)
+		v1.POST("/comments/list", middlewares.OptionalAuthentication(), controllers.CommentList)
 
 		// —— 当前用户 ——
-		me := v1.Group("/users", middlewares.MustAuth())
+		me := v1.Group("/users", middlewares.RequireAuthentication())
 		{
 			me.POST("/profile", controllers.Profile)
 		}
 
 		// 发评论要登录（未登录不能匿名评论）
-		v1.POST("/comments/create", middlewares.MustAuth(), controllers.CommentCreate)
+		v1.POST("/comments/create", middlewares.RequireAuthentication(), controllers.CommentCreate)
 
 		// —— 后台（需要权限码）——
-		admin := v1.Group("/admin", middlewares.MustAuth())
+		admin := v1.Group("/admin", middlewares.RequireAuthentication())
 		{
 			// 文章：读 / 写 / 发布 / 删除 各挂自己的权限码
 			posts := admin.Group("/posts")

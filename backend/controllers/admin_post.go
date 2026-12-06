@@ -54,7 +54,7 @@ func AdminPostDetail(c *gin.Context) {
 
 // AdminPostCreate 处理 POST /api/v1/admin/posts/create。
 func AdminPostCreate(c *gin.Context) {
-	var req models.CreatePostReq
+	var req models.CreatePostRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "请求体不是合法 JSON"})
 		return
@@ -64,7 +64,7 @@ func AdminPostCreate(c *gin.Context) {
 		return
 	}
 
-	p, err := models.CreatePost(c.Request.Context(), &req, utils.UID(c))
+	p, err := models.CreatePost(c.Request.Context(), &req, utils.UserID(c))
 	if err != nil {
 		status, msg := utils.ErrorStatus(err)
 		c.JSON(status, gin.H{"error": msg})
@@ -76,7 +76,7 @@ func AdminPostCreate(c *gin.Context) {
 
 // AdminPostUpdate 处理 POST /api/v1/admin/posts/update（整表覆盖）。
 func AdminPostUpdate(c *gin.Context) {
-	var req models.UpdatePostReq
+	var req models.UpdatePostRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "请求体不是合法 JSON"})
 		return
@@ -86,10 +86,10 @@ func AdminPostUpdate(c *gin.Context) {
 		return
 	}
 
-	uid := utils.UID(c)
-	canAny := models.IsSuperAdmin(c.Request.Context(), uid)
+	userID := utils.UserID(c)
+	canAny := models.IsSuperAdmin(c.Request.Context(), userID)
 
-	p, err := models.UpdatePost(c.Request.Context(), &req, uid, canAny)
+	p, err := models.UpdatePost(c.Request.Context(), &req, userID, canAny)
 	if err != nil {
 		status, msg := utils.ErrorStatus(err)
 		c.JSON(status, gin.H{"error": msg})
@@ -118,9 +118,9 @@ func setPostStatus(c *gin.Context, status int16) {
 		return
 	}
 
-	uid := utils.UID(c)
-	if err := models.SetPostStatus(c.Request.Context(), req.ID, status, uid,
-		models.IsSuperAdmin(c.Request.Context(), uid)); err != nil {
+	userID := utils.UserID(c)
+	if err := models.SetPostStatus(c.Request.Context(), req.ID, status, userID,
+		models.IsSuperAdmin(c.Request.Context(), userID)); err != nil {
 		status, msg := utils.ErrorStatus(err)
 		c.JSON(status, gin.H{"error": msg})
 		return
@@ -152,10 +152,10 @@ func AdminPostDelete(c *gin.Context) {
 		return
 	}
 
-	uid := utils.UID(c)
-	canAny := models.IsSuperAdmin(c.Request.Context(), uid)
+	userID := utils.UserID(c)
+	canAny := models.IsSuperAdmin(c.Request.Context(), userID)
 	for _, id := range ids {
-		if err := models.DeletePost(c.Request.Context(), id, uid, canAny); err != nil {
+		if err := models.DeletePost(c.Request.Context(), id, userID, canAny); err != nil {
 			status, msg := utils.ErrorStatus(err)
 			c.JSON(status, gin.H{"error": msg})
 			return

@@ -11,7 +11,7 @@ import (
 
 // AdminCategoryCreate 处理 POST /api/v1/admin/categories/create。
 func AdminCategoryCreate(c *gin.Context) {
-	var req models.CategoryReq
+	var req models.CategoryRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "请求体不是合法 JSON"})
 		return
@@ -27,7 +27,7 @@ func AdminCategoryCreate(c *gin.Context) {
 
 // AdminCategoryUpdate 处理 POST /api/v1/admin/categories/update。
 func AdminCategoryUpdate(c *gin.Context) {
-	var req models.CategoryReq
+	var req models.CategoryRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "请求体不是合法 JSON"})
 		return
@@ -60,7 +60,7 @@ func AdminCategoryDelete(c *gin.Context) {
 
 // AdminTagCreate 处理 POST /api/v1/admin/tags/create。
 func AdminTagCreate(c *gin.Context) {
-	var req models.TagReq
+	var req models.TagRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "请求体不是合法 JSON"})
 		return
@@ -76,7 +76,7 @@ func AdminTagCreate(c *gin.Context) {
 
 // AdminTagUpdate 处理 POST /api/v1/admin/tags/update。
 func AdminTagUpdate(c *gin.Context) {
-	var req models.TagReq
+	var req models.TagRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "请求体不是合法 JSON"})
 		return

@@ -203,8 +203,8 @@ func fillTagsAndCategory(ctx context.Context, rows []PostListItem) error {
 	return nil
 }
 
-// GetPostDetail 按 id 或 slug 查详情。uid 为 0 表示未登录。
-func GetPostDetail(ctx context.Context, idOrSlug string, uid int64) (*PostDetail, error) {
+// GetPostDetail 按 id 或 slug 查详情。userID 为 0 表示未登录。
+func GetPostDetail(ctx context.Context, idOrSlug string, userID int64) (*PostDetail, error) {
 	var p Post
 	tx := global.DB.WithContext(ctx)
 	if id, err := strconv.ParseInt(idOrSlug, 10, 64); err == nil {
@@ -224,7 +224,7 @@ func GetPostDetail(ctx context.Context, idOrSlug string, uid int64) (*PostDetail
 	// 草稿/归档/私密文章：非作者或没有权限的人一律 404，不返回 403。
 	// 403 等于告诉对方"这个 id 存在"，可以被枚举。
 	if p.Status != PostPublished {
-		if uid == 0 || (uid != p.AuthorID && !HasPerm(ctx, uid, "post:read")) {
+		if userID == 0 || (userID != p.AuthorID && !HasPerm(ctx, userID, "post:read")) {
 			return nil, utils.ErrNotFound.WithDetail("文章不存在或已删除")
 		}
 	}
@@ -251,11 +251,11 @@ func GetPostDetail(ctx context.Context, idOrSlug string, uid int64) (*PostDetail
 		global.LOG.Warn("取文章标签失败", zapErr(err))
 	}
 
-	if uid > 0 {
+	if userID > 0 {
 		var n int64
 		// target_type=1 表示点赞对象是文章（与 schema 的 ck_likes_target_type 一致）
 		if err := global.DB.WithContext(ctx).Table("likes").
-			Where("user_id = ? AND target_type = ? AND target_id = ?", uid, 1, p.ID).
+			Where("user_id = ? AND target_type = ? AND target_id = ?", userID, 1, p.ID).
 			Count(&n).Error; err != nil {
 			global.LOG.Warn("查询点赞状态失败", zapErr(err))
 		}

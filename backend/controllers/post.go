@@ -24,7 +24,7 @@ func PostList(c *gin.Context) {
 	q.Normalize()
 
 	// 前台接口只允许看已发布；后台接口会用 status 显式指定
-	if utils.UID(c) == 0 && q.Status == nil {
+	if utils.UserID(c) == 0 && q.Status == nil {
 		published := models.PostPublished
 		q.Status = &published
 	}
@@ -54,7 +54,7 @@ func PostDetail(c *gin.Context) {
 		return
 	}
 
-	detail, err := models.GetPostDetail(c.Request.Context(), q.IDOrSlug, utils.UID(c))
+	detail, err := models.GetPostDetail(c.Request.Context(), q.IDOrSlug, utils.UserID(c))
 	if err != nil {
 		status, msg := utils.ErrorStatus(err)
 		c.JSON(status, gin.H{"error": msg})

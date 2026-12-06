@@ -13,20 +13,20 @@ import (
 // 必须同步给这些字段加回显式 column tag，否则读写全乱。
 
 // auditCtxKey 是写进 context.Context 的操作人 id 键。
-// 用 models 包私有空结构体，既避免与 gin 的 utils.UIDKey 混淆，也让 models 不依赖 gin。
+// 用 models 包私有空结构体，既避免与 gin 的 utils.UserIDKey 混淆，也让 models 不依赖 gin。
 type auditCtxKey struct{}
 
 // WithAuditUID 把当前操作人 id 放进请求 context，供 model hook 读取。
-// 中间件在认证成功后调用；uid<=0（未登录）时原样返回，不污染 context。
-func WithAuditUID(ctx context.Context, uid int64) context.Context {
-	if uid <= 0 {
+// 中间件在认证成功后调用；userID<=0（未登录）时原样返回，不污染 context。
+func WithAuditUID(ctx context.Context, userID int64) context.Context {
+	if userID <= 0 {
 		return ctx
 	}
-	return context.WithValue(ctx, auditCtxKey{}, uid)
+	return context.WithValue(ctx, auditCtxKey{}, userID)
 }
 
-// auditUID 从 context 取操作人 id，取不到返回 nil（表示保持数据库当前值）。
-func auditUID(ctx context.Context) *int64 {
+// auditUserID 从 context 取操作人 id，取不到返回 nil（表示保持数据库当前值）。
+func auditUserID(ctx context.Context) *int64 {
 	if ctx == nil {
 		return nil
 	}
@@ -65,9 +65,9 @@ type BaseModel struct {
 
 // BeforeCreate 自动记录创建人（创建时同步刷一遍 updated_by）。
 func (b *BaseModel) BeforeCreate(tx *gorm.DB) error {
-	if uid := auditUID(tx.Statement.Context); uid != nil {
-		b.CreatedBy = uid
-		b.UpdatedBy = uid
+	if userID := auditUserID(tx.Statement.Context); userID != nil {
+		b.CreatedBy = userID
+		b.UpdatedBy = userID
 	}
 	return nil
 }
@@ -76,8 +76,8 @@ func (b *BaseModel) BeforeCreate(tx *gorm.DB) error {
 // 注意：GORM 的 Updates(map[string]any) 不会触发本 hook（没有模型实例），
 // 这类更新由业务函数在 updates map 里显式写 updated_by，见 post_admin.go / taxonomy_admin.go。
 func (b *BaseModel) BeforeUpdate(tx *gorm.DB) error {
-	if uid := auditUID(tx.Statement.Context); uid != nil {
-		b.UpdatedBy = uid
+	if userID := auditUserID(tx.Statement.Context); userID != nil {
+		b.UpdatedBy = userID
 	}
 	return nil
 }
@@ -86,31 +86,31 @@ func (b *BaseModel) BeforeUpdate(tx *gorm.DB) error {
 // GORM 软删只更新 deleted_at，不读结构体其它字段；真正落 deleted_by 由 DeleteXxx 里的
 // 显式 Updates 完成（见 post_admin.go 的 DeletePost）。这里保留 hook 作兜底，不依赖它。
 func (b *BaseModel) BeforeDelete(tx *gorm.DB) error {
-	if uid := auditUID(tx.Statement.Context); uid != nil {
-		b.DeletedBy = uid
+	if userID := auditUserID(tx.Statement.Context); userID != nil {
+		b.DeletedBy = userID
 	}
 	return nil
 }
 
 // AuditFields 的 hook 与 BaseModel 行为一致，只是作用在无 id 表上。
 func (a *AuditFields) BeforeCreate(tx *gorm.DB) error {
-	if uid := auditUID(tx.Statement.Context); uid != nil {
-		a.CreatedBy = uid
-		a.UpdatedBy = uid
+	if userID := auditUserID(tx.Statement.Context); userID != nil {
+		a.CreatedBy = userID
+		a.UpdatedBy = userID
 	}
 	return nil
 }
 
 func (a *AuditFields) BeforeUpdate(tx *gorm.DB) error {
-	if uid := auditUID(tx.Statement.Context); uid != nil {
-		a.UpdatedBy = uid
+	if userID := auditUserID(tx.Statement.Context); userID != nil {
+		a.UpdatedBy = userID
 	}
 	return nil
 }
 
 func (a *AuditFields) BeforeDelete(tx *gorm.DB) error {
-	if uid := auditUID(tx.Statement.Context); uid != nil {
-		a.DeletedBy = uid
+	if userID := auditUserID(tx.Statement.Context); userID != nil {
+		a.DeletedBy = userID
 	}
 	return nil
 }

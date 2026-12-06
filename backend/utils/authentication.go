@@ -11,20 +11,20 @@ import (
 
 // Claims 是 JWT 载荷。只放 id 与类型，角色权限每次从库里取（可随时撤销）。
 type Claims struct {
-	UID  int64  `json:"uid"`
-	Kind string `json:"kind"` // access / refresh
+	UserID int64  `json:"uid"`
+	Kind   string `json:"kind"` // access / refresh
 	jwt.RegisteredClaims
 }
 
 // Sign 签发 token。kind 区分 access 与 refresh，两者用不同密钥。
-func Sign(uid int64, kind, secret string, ttl time.Duration, issuer string) (string, error) {
+func Sign(userID int64, kind, secret string, ttl time.Duration, issuer string) (string, error) {
 	now := time.Now()
 	claims := Claims{
-		UID:  uid,
-		Kind: kind,
+		UserID: userID,
+		Kind:   kind,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    issuer,
-			Subject:   strconv.FormatInt(uid, 10),
+			Subject:   strconv.FormatInt(userID, 10),
 			IssuedAt:  jwt.NewNumericDate(now),
 			NotBefore: jwt.NewNumericDate(now.Add(-10 * time.Second)),
 			ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),

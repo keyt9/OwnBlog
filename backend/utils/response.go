@@ -10,8 +10,8 @@ import (
 // TraceKey 是 gin.Context 里存放 trace id 的键，中间件写入、这里读出。
 const TraceKey = "trace_id"
 
-// UIDKey 是认证中间件写入当前用户 id 的键。
-const UIDKey = "uid"
+// UserIDKey 是认证中间件写入当前用户 id 的键。
+const UserIDKey = "uid"
 
 // AppError 是 models 层内部传递的「状态码 + 对外文案」错误载体。
 // 它不是响应出口——每个 handler 自己写 c.JSON 决定响应格式。
@@ -72,9 +72,9 @@ func ErrorStatus(err error) (int, string) {
 	return ae.Status, ae.Title
 }
 
-// UID 取当前登录用户 id，未登录返回 0。
-func UID(c *gin.Context) int64 {
-	if v, ok := c.Get(UIDKey); ok {
+// UserID 取当前登录用户 id，未登录返回 0。
+func UserID(c *gin.Context) int64 {
+	if v, ok := c.Get(UserIDKey); ok {
 		if id, ok := v.(int64); ok {
 			return id
 		}

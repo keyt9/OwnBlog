@@ -10,8 +10,8 @@ import (
 	"ownblog/utils"
 )
 
-// CategoryReq / TagReq 是分类与标签的写入入参。
-type CategoryReq struct {
+// CategoryRequest / TagRequest 是分类与标签的写入入参。
+type CategoryRequest struct {
 	ID          int64  `json:"id"`
 	Name        string `json:"name"`
 	Slug        string `json:"slug"`
@@ -19,14 +19,14 @@ type CategoryReq struct {
 	Sort        int    `json:"sort"`
 }
 
-type TagReq struct {
+type TagRequest struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
 	Slug string `json:"slug"`
 }
 
 // CreateCategory 建分类。
-func CreateCategory(ctx context.Context, req *CategoryReq) (*Category, error) {
+func CreateCategory(ctx context.Context, req *CategoryRequest) (*Category, error) {
 	req.Name = strings.TrimSpace(req.Name)
 	if req.Name == "" {
 		return nil, utils.ErrInvalidParam.WithDetail("名称不能为空")
@@ -54,7 +54,7 @@ func CreateCategory(ctx context.Context, req *CategoryReq) (*Category, error) {
 }
 
 // UpdateCategory 改分类。
-func UpdateCategory(ctx context.Context, req *CategoryReq) error {
+func UpdateCategory(ctx context.Context, req *CategoryRequest) error {
 	if req.ID <= 0 {
 		return utils.ErrInvalidParam.WithDetail("id 不能为空")
 	}
@@ -70,8 +70,8 @@ func UpdateCategory(ctx context.Context, req *CategoryReq) error {
 		updates["slug"] = s
 	}
 	updates["updated_at"] = time.Now().UTC()
-	if uid := auditUID(ctx); uid != nil {
-		updates["updated_by"] = *uid
+	if userID := auditUserID(ctx); userID != nil {
+		updates["updated_by"] = *userID
 	}
 	if err := global.DB.WithContext(ctx).Model(&Category{}).
 		Where("id = ?", req.ID).Updates(updates).Error; err != nil {
@@ -95,9 +95,9 @@ func DeleteCategory(ctx context.Context, id int64) error {
 	}
 	now := time.Now().UTC()
 	updates := map[string]any{"deleted_at": now, "updated_at": now}
-	if uid := auditUID(ctx); uid != nil {
-		updates["deleted_by"] = *uid
-		updates["updated_by"] = *uid
+	if userID := auditUserID(ctx); userID != nil {
+		updates["deleted_by"] = *userID
+		updates["updated_by"] = *userID
 	}
 	if err := global.DB.WithContext(ctx).Model(&Category{}).
 		Where("id = ? AND deleted_at IS NULL", id).Updates(updates).Error; err != nil {
@@ -107,7 +107,7 @@ func DeleteCategory(ctx context.Context, id int64) error {
 }
 
 // CreateTag 建标签。
-func CreateTag(ctx context.Context, req *TagReq) (*Tag, error) {
+func CreateTag(ctx context.Context, req *TagRequest) (*Tag, error) {
 	req.Name = strings.TrimSpace(req.Name)
 	if req.Name == "" {
 		return nil, utils.ErrInvalidParam.WithDetail("名称不能为空")
@@ -131,7 +131,7 @@ func CreateTag(ctx context.Context, req *TagReq) (*Tag, error) {
 }
 
 // UpdateTag 改标签。
-func UpdateTag(ctx context.Context, req *TagReq) error {
+func UpdateTag(ctx context.Context, req *TagRequest) error {
 	if req.ID <= 0 {
 		return utils.ErrInvalidParam.WithDetail("id 不能为空")
 	}
@@ -143,8 +143,8 @@ func UpdateTag(ctx context.Context, req *TagReq) error {
 		updates["slug"] = s
 	}
 	updates["updated_at"] = time.Now().UTC()
-	if uid := auditUID(ctx); uid != nil {
-		updates["updated_by"] = *uid
+	if userID := auditUserID(ctx); userID != nil {
+		updates["updated_by"] = *userID
 	}
 	if err := global.DB.WithContext(ctx).Model(&Tag{}).
 		Where("id = ?", req.ID).Updates(updates).Error; err != nil {
@@ -160,9 +160,9 @@ func UpdateTag(ctx context.Context, req *TagReq) error {
 func DeleteTag(ctx context.Context, id int64) error {
 	now := time.Now().UTC()
 	updates := map[string]any{"deleted_at": now, "updated_at": now}
-	if uid := auditUID(ctx); uid != nil {
-		updates["deleted_by"] = *uid
-		updates["updated_by"] = *uid
+	if userID := auditUserID(ctx); userID != nil {
+		updates["deleted_by"] = *userID
+		updates["updated_by"] = *userID
 	}
 	if err := global.DB.WithContext(ctx).Model(&Tag{}).
 		Where("id = ? AND deleted_at IS NULL", id).Updates(updates).Error; err != nil {

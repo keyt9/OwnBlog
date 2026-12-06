@@ -30,8 +30,8 @@ func AuditLog(c *gin.Context, action, targetType string, targetID int64, detail 
 
 	// actor_id 允许为空（如注册审计），未登录时传 NULL
 	var actorArg any
-	if uid := UID(c); uid > 0 {
-		actorArg = uid
+	if userID := UserID(c); userID > 0 {
+		actorArg = userID
 	}
 
 	ua := c.GetHeader("User-Agent")

@@ -66,8 +66,8 @@ func AccessLog() gin.HandlerFunc {
 			zap.String("ip", c.ClientIP()),
 			zap.String("trace_id", c.GetString(utils.TraceKey)),
 		}
-		if uid := utils.UID(c); uid > 0 {
-			fields = append(fields, zap.Int64("uid", uid))
+		if userID := utils.UserID(c); userID > 0 {
+			fields = append(fields, zap.Int64("uid", userID))
 		}
 
 		switch {

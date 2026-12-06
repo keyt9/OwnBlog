@@ -63,23 +63,23 @@ func FindUserByAccount(ctx context.Context, account string) (*User, error) {
 }
 
 // TouchLogin 记录最后登录时间，失败不影响登录本身。
-func TouchLogin(ctx context.Context, uid int64) {
+func TouchLogin(ctx context.Context, userID int64) {
 	if err := global.DB.WithContext(ctx).Model(&User{}).
-		Where("id = ?", uid).
+		Where("id = ?", userID).
 		UpdateColumn("last_login_at", time.Now().UTC()).Error; err != nil {
 		global.LOG.Warn("更新登录时间失败", zapErr(err))
 	}
 }
 
 // PermissionsOf 取用户的权限码集合。每次从库里取，保证改了角色立即生效。
-func PermissionsOf(ctx context.Context, uid int64) ([]string, error) {
+func PermissionsOf(ctx context.Context, userID int64) ([]string, error) {
 	var codes []string
 	err := global.DB.WithContext(ctx).Raw(`
 		SELECT DISTINCT p.code
 		FROM user_roles ur
 		JOIN role_permissions rp ON rp.role_id = ur.role_id
 		JOIN permissions p ON p.id = rp.permission_id
-		WHERE ur.user_id = ?`, uid).Scan(&codes).Error
+		WHERE ur.user_id = ?`, userID).Scan(&codes).Error
 	if err != nil {
 		return nil, utils.ErrInternal.WithErr(err)
 	}
@@ -87,8 +87,8 @@ func PermissionsOf(ctx context.Context, uid int64) ([]string, error) {
 }
 
 // HasPerm 判断是否拥有某个权限码。
-func HasPerm(ctx context.Context, uid int64, code string) bool {
-	if uid == 0 {
+func HasPerm(ctx context.Context, userID int64, code string) bool {
+	if userID == 0 {
 		return false
 	}
 	var exists bool
@@ -98,14 +98,14 @@ func HasPerm(ctx context.Context, uid int64, code string) bool {
 			JOIN role_permissions rp ON rp.role_id = ur.role_id
 			JOIN permissions p ON p.id = rp.permission_id
 			WHERE ur.user_id = ? AND p.code = ?
-		)`, uid, code).Scan(&exists).Error
+		)`, userID, code).Scan(&exists).Error
 	return err == nil && exists
 }
 
 // IsSuperAdmin 是否超管。用于"能不能改别人的东西"这类判断。
 // 为什么不复用 post:update：editor 也有这个码，但只能改自己名下的。
-func IsSuperAdmin(ctx context.Context, uid int64) bool {
-	if uid == 0 {
+func IsSuperAdmin(ctx context.Context, userID int64) bool {
+	if userID == 0 {
 		return false
 	}
 	var ok bool
@@ -114,6 +114,6 @@ func IsSuperAdmin(ctx context.Context, uid int64) bool {
 			SELECT 1 FROM user_roles ur
 			JOIN roles r ON r.id = ur.role_id
 			WHERE ur.user_id = ? AND r.code = 'super_admin'
-		)`, uid).Scan(&ok).Error
+		)`, userID).Scan(&ok).Error
 	return err == nil && ok
 }

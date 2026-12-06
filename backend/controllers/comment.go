@@ -20,7 +20,7 @@ func CommentList(c *gin.Context) {
 		return
 	}
 
-	items, err := models.ListComments(c.Request.Context(), req.PostID, utils.UID(c))
+	items, err := models.ListComments(c.Request.Context(), req.PostID, utils.UserID(c))
 	if err != nil {
 		status, msg := utils.ErrorStatus(err)
 		c.JSON(status, gin.H{"error": msg})
@@ -31,7 +31,7 @@ func CommentList(c *gin.Context) {
 
 // CommentCreate 处理 POST /api/v1/comments/create（需登录）。
 func CommentCreate(c *gin.Context) {
-	var req models.CreateCommentReq
+	var req models.CreateCommentRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "请求体不是合法 JSON"})
 		return
@@ -41,9 +41,9 @@ func CommentCreate(c *gin.Context) {
 		return
 	}
 
-	uid := utils.UID(c)
+	userID := utils.UserID(c)
 	// 站长自己发的直接过审，否则每写一条都要自己去后台点一次
-	item, err := models.CreateComment(c.Request.Context(), &req, uid, models.IsSuperAdmin(c.Request.Context(), uid))
+	item, err := models.CreateComment(c.Request.Context(), &req, userID, models.IsSuperAdmin(c.Request.Context(), userID))
 	if err != nil {
 		status, msg := utils.ErrorStatus(err)
 		c.JSON(status, gin.H{"error": msg})

@@ -30,7 +30,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'login',
         name: 'login',
-        component: () => import('@/views/auth/loginView/index.vue'),
+        component: () => import('@/views/authentication/loginView/index.vue'),
       },
       {
         path: ':pathMatch(.*)*',
@@ -42,7 +42,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin',
     component: () => import('@/layouts/adminLayout.vue'),
-    meta: { requiresAuth: true },
+    meta: { requiresAuthentication: true },
     children: [
       {
         path: '',
@@ -103,7 +103,7 @@ const router = createRouter({
 // 后台守卫：没凭证直接去登录页，带上回跳地址。
 // 真正的权限校验在后端，这里只是别让人看到一堆 401。
 router.beforeEach((to) => {
-  if (to.meta.requiresAuth && !token.get()) {
+  if (to.meta.requiresAuthentication && !token.get()) {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
   return true
