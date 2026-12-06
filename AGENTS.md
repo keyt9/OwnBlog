@@ -45,15 +45,20 @@ backend/
 - **禁止**引入 `internal/`、`cmd/`、`service/`、`repository/` 分层。
 - 业务代码里**不得出现 `*minio.Client`**，必须走 `Storage` 接口（`Put/Delete/PresignGet`）。
 - SQL 只在 `backend/migrations/schema.sql`（28 表 + 17 索引）、`seed.sql`、`README.md`；**纯英文命名、无数字前缀、幂等可重跑**；不用 AutoMigrate、不引迁移框架。
+- 表结构统一走 `models/base.go`：有自增主键的实体嵌 `BaseModel`（id / 时间戳 / 软删 / 三个审计操作人 `created_by/updated_by/deleted_by`），无 id 的表嵌 `AuditFields`；`schema.sql` 末尾的**幂等 `DO` 块 + `ADD COLUMN IF NOT EXISTS`** 给 28 张表补齐审计与软删列，业务唯一键改成排除软删行的部分唯一索引。
+- **删除一律软删**（写 `deleted_at` + `deleted_by`），业务代码**禁止 `Unscoped()` 硬删**；删除类 handler 用 `utils.AuditLog(c, ...)` 往 `audit_logs` 记操作人/时间/IP/UA。`Updates(map)` 不触发模型 hook，需在 map 里显式写 `updated_by`。
 
 ### 2.3 前端样式：Tailwind 4 + AntDV
 
 - Tailwind 4 配置写在 `frontend/src/styles/main.css` 的 `@theme`，**没有 `tailwind.config.ts`**；导入 `@import 'tailwindcss/theme.css' layer(theme)` 与 `utilities.css`，**不导 preflight**（会重置 AntD 按钮/标题）。
-- 组件**一律用 Ant Design Vue**（`a-*`），全量注册 `app.use(Antd)`；主题 token 只在 `App.vue` 的 `ConfigProvider` 改一次。
+- 组件**一律用 Ant Design Vue**（`a-*`），**按需引入**：`vite.config.ts` 里用 `unplugin-vue-components` + `AntDesignVueResolver({ importStyle: false })` 自动解析模板中的 `a-*`（AntD v4 用 CSS-in-JS 运行时注入样式，不需要再引组件 CSS）；**已不再 `app.use(Antd)` 全量注册**。命令式 API（`message` / `Modal` / `notification`）在哪用就在哪从 `ant-design-vue` 显式 `import`。主题 token 只在 `App.vue` 的 `ConfigProvider` 改一次。
 - 布局与间距走 Tailwind 工具类；`<style scoped>` 仅在 Tailwind 表达不了时保留（如后台渲染的富文本 `.article-body`）。
 - **禁止** `!important`、`!m-0` 这类 v3 前缀写法（v4 是后缀 `m-0!`，但本项目干脆不用）、禁止用 Tailwind 覆盖 AntD 组件自身样式。
 - 特殊组件自行封装，**不要用 AntD 的 modal/drawer 做文章预览**：文章详情是自封装的 `Teleport` 全屏层（`role="dialog"` + `aria-modal` + body 锁滚动 + `#app` inert + Esc 关闭）。
 - 后台**无顶部导航栏**，只有 Sider；前台导航三态（未登录=登录/注册，已登录=用户名，有 `post:publish` 才显示后台入口）。
+- **目录按功能模块组织**：页面放 `src/modules/<feature>/views/<View>/index.vue`（每个页面一个文件夹），模块专用组件放 `src/modules/<feature>/components/`；`src/components/base/` 只保留跨模块通用件（LazyImage / SkeletonBlock / CardRail）。路由用 `@/modules/...` 引用。
+- **三环境**：`.env.development` / `.env.test` / `.env.production`，变量 `VITE_APP_ENV`、`VITE_API_BASE`、`VITE_API_TARGET`、`VITE_USE_MOCK`、`VITE_SOURCEMAP`；`vite.config.ts` 用 `defineConfig(({ mode }) => ...)` + `loadEnv` 按 mode 读取。
+- **分包**：Vite 8 已换 Rolldown，必须用 `build.rolldownOptions.output.codeSplitting.groups` 且**每组写 `minSize: 0`**；对象形式 `manualChunks` 会直接构建失败。产物含 `vendor-vue` / `vendor-antd` / `vendor-misc` 三块，并由 `vite-plugin-compression` 预生成 `.gz`。
 
 ### 2.4 图片与资源
 
@@ -131,9 +136,14 @@ cd backend && OWNBLOG_APP_PORT=18080 go run .
 cd backend && go build ./... && go test ./... && go vet ./...
 
 # 前端
-cd frontend && pnpm install && pnpm build        # vue-tsc --noEmit && vite build
+cd frontend && pnpm install
+pnpm build          # vue-tsc --noEmit && vite build --mode production
+pnpm build:test     # 测试环境产物（VITE_APP_ENV=test）
+pnpm build:prod     # 生产环境产物（VITE_APP_ENV=production）
 VITE_API_TARGET=http://127.0.0.1:8081 pnpm dev  # compose 起的后端在 8081
 ```
+
+> `pnpm build` 会先跑 `vue-tsc --noEmit`（按需引入后 `src/components.d.ts` 自动生成，AntDV 组件有精确类型，模板回调签名要匹配 `MenuInfo` 等类型）。产物按 `vendor-vue/vendor-antd/vendor-misc` 分包并生成 `.gz`。
 
 **尚未安装、真正动手做动效/地图时才装**（当前 `package.json` 里没有这两个依赖，别凭空 import）：
 

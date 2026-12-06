@@ -59,9 +59,10 @@ const userMenu = [
   { key: 'logout', label: '退出登录' },
 ]
 
-function onUserMenu({ key }: { key: string }) {
-  if (key === 'admin') router.push('/admin')
-  if (key === 'logout') {
+function onUserMenu({ key }: { key: string | number }) {
+  const k = String(key)
+  if (k === 'admin') router.push('/admin')
+  if (k === 'logout') {
     userStore.logout()
     router.push('/')
   }
