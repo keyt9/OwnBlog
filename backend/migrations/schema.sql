@@ -454,3 +454,47 @@ CREATE TABLE IF NOT EXISTS ops_alerts (
 );
 
 CREATE INDEX IF NOT EXISTS idx_ops_alerts_unread ON ops_alerts (created_at DESC) WHERE read_at IS NULL;
+
+-- ------------------------------------------------------------
+-- 七、审计与软删补丁（v5 · B 批 · 幂等）
+-- 全 28 张表统一补 created_at / updated_at / deleted_at 与
+-- created_by / updated_by / deleted_by。已有列靠 IF NOT EXISTS 跳过，
+-- 可重复执行；不改原有主键、不删列，重建开发库即可验证。
+-- ------------------------------------------------------------
+DO $$
+DECLARE
+    t text;
+    tables text[] := ARRAY[
+        'users', 'roles', 'permissions', 'user_roles', 'role_permissions',
+        'categories', 'tags', 'posts', 'post_tags', 'post_revisions',
+        'comments', 'likes', 'skill_categories', 'skills', 'projects',
+        'experiences', 'interests', 'friend_links', 'footprints', 'files',
+        'post_daily_stats', 'site_stats', 'settings', 'audit_logs', 'subscribers',
+        'request_metrics_minute', 'system_metrics_minute', 'ops_alerts'
+    ];
+BEGIN
+    FOREACH t IN ARRAY tables LOOP
+        EXECUTE format('ALTER TABLE %I ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT now()', t);
+        EXECUTE format('ALTER TABLE %I ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now()', t);
+        EXECUTE format('ALTER TABLE %I ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ', t);
+        EXECUTE format('ALTER TABLE %I ADD COLUMN IF NOT EXISTS created_by BIGINT', t);
+        EXECUTE format('ALTER TABLE %I ADD COLUMN IF NOT EXISTS updated_by BIGINT', t);
+        EXECUTE format('ALTER TABLE %I ADD COLUMN IF NOT EXISTS deleted_by BIGINT', t);
+    END LOOP;
+END $$;
+
+-- 业务唯一键要排除已软删行：去掉内联 UNIQUE 约束，改部分唯一索引（WHERE deleted_at IS NULL）。
+-- 关联表（user_roles / role_permissions / post_tags）是复合主键，唯一性由主键保证，
+-- 其关联行由业务物理覆盖写（replaceTags）或从不软删，故不在此改造。
+ALTER TABLE categories DROP CONSTRAINT IF EXISTS categories_slug_key;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_categories_slug ON categories (slug) WHERE deleted_at IS NULL;
+
+ALTER TABLE tags DROP CONSTRAINT IF EXISTS tags_slug_key;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_tags_slug ON tags (slug) WHERE deleted_at IS NULL;
+
+ALTER TABLE projects DROP CONSTRAINT IF EXISTS projects_slug_key;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_projects_slug ON projects (slug) WHERE deleted_at IS NULL;
+
+COMMENT ON COLUMN posts.created_by IS '创建人 user id；由 model hook 从请求 context 自动填';
+COMMENT ON COLUMN posts.updated_by IS '最后更新人 user id';
+COMMENT ON COLUMN posts.deleted_by IS '删除人 user id（软删时写）';

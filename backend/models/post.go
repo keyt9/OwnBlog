@@ -27,30 +27,29 @@ const (
 )
 
 // Post 对应 posts 表。content_html 冗余存一份，避免每次列表都跑 Markdown。
+// 基础字段（id / 时间戳 / 软删 / 审计操作人）来自 BaseModel；默认命名策略下
+// 不再需要 hand-written column tag（见 base.go 顶部警告）。
 type Post struct {
-	ID           int64          `gorm:"primaryKey" json:"id"`
-	Slug         string         `gorm:"column:slug" json:"slug"`
-	Title        string         `gorm:"column:title" json:"title"`
-	Summary      string         `gorm:"column:summary" json:"summary"`
-	CoverURL     string         `gorm:"column:cover_url" json:"coverUrl"`
-	ContentMD    string         `gorm:"column:content_md" json:"contentMd,omitempty"`
-	ContentHTML  string         `gorm:"column:content_html" json:"contentHtml,omitempty"`
-	TOC          *string        `gorm:"column:toc;type:jsonb" json:"toc,omitempty"`
-	Status       int16          `gorm:"column:status" json:"status"`
-	Visibility   int16          `gorm:"column:visibility" json:"visibility"`
-	AuthorID     int64          `gorm:"column:author_id" json:"authorId"`
-	CategoryID   *int64         `gorm:"column:category_id" json:"categoryId"`
-	ViewCount    int64          `gorm:"column:view_count" json:"viewCount"`
-	LikeCount    int64          `gorm:"column:like_count" json:"likeCount"`
-	CommentCount int64          `gorm:"column:comment_count" json:"commentCount"`
-	WordCount    int            `gorm:"column:word_count" json:"wordCount"`
-	ReadingTime  int            `gorm:"column:reading_time" json:"readingTime"`
-	IsPinned     bool           `gorm:"column:is_pinned" json:"isPinned"`
-	AllowComment bool           `gorm:"column:allow_comment" json:"allowComment"`
-	PublishedAt  *time.Time     `gorm:"column:published_at" json:"publishedAt"`
-	CreatedAt    time.Time      `gorm:"column:created_at" json:"createdAt"`
-	UpdatedAt    time.Time      `gorm:"column:updated_at" json:"updatedAt"`
-	DeletedAt    gorm.DeletedAt `gorm:"column:deleted_at" json:"-"`
+	BaseModel
+	Slug         string     `json:"slug"`
+	Title        string     `json:"title"`
+	Summary      string     `json:"summary"`
+	CoverURL     string     `json:"coverUrl"`
+	ContentMD    string     `json:"contentMd,omitempty"`
+	ContentHTML  string     `json:"contentHtml,omitempty"`
+	TOC          *string    `gorm:"type:jsonb" json:"toc,omitempty"`
+	Status       int16      `json:"status"`
+	Visibility   int16      `json:"visibility"`
+	AuthorID     int64      `json:"authorId"`
+	CategoryID   *int64     `json:"categoryId"`
+	ViewCount    int64      `json:"viewCount"`
+	LikeCount    int64      `json:"likeCount"`
+	CommentCount int64      `json:"commentCount"`
+	WordCount    int        `json:"wordCount"`
+	ReadingTime  int        `json:"readingTime"`
+	IsPinned     bool       `json:"isPinned"`
+	AllowComment bool       `json:"allowComment"`
+	PublishedAt  *time.Time `json:"publishedAt"`
 }
 
 func (Post) TableName() string { return "posts" }
@@ -159,10 +158,11 @@ func fillTagsAndCategory(ctx context.Context, rows []PostListItem) error {
 	}
 
 	type tagRow struct {
-		PostID int64  `gorm:"column:post_id"`
-		Name   string `gorm:"column:name"`
+		PostID int64
+		Name   string
 	}
 	var tags []tagRow
+	// 保留原生 SQL：一条 IN 查询批量取标签，避免逐篇查造成 N+1（GORM 链式反而更难读）。
 	if err := global.DB.WithContext(ctx).Raw(`
 		SELECT pt.post_id, t.name
 		FROM post_tags pt JOIN tags t ON t.id = pt.tag_id
@@ -178,10 +178,11 @@ func fillTagsAndCategory(ctx context.Context, rows []PostListItem) error {
 	catMap := map[int64]string{}
 	if len(catIDs) > 0 {
 		type catRow struct {
-			ID   int64  `gorm:"column:id"`
-			Name string `gorm:"column:name"`
+			ID   int64
+			Name string
 		}
 		var cats []catRow
+		// 保留原生 SQL：同样是一条 IN 批量查询，换成 GORM 也要拼 IN 且更长。
 		if err := global.DB.WithContext(ctx).Raw(`SELECT id, name FROM categories WHERE id IN ?`, catIDs).Scan(&cats).Error; err != nil {
 			global.LOG.Warn("批量取分类名失败", zapErr(err))
 		}
@@ -237,11 +238,13 @@ func GetPostDetail(ctx context.Context, idOrSlug string, uid int64) (*PostDetail
 	}
 	if p.CategoryID != nil {
 		var name string
-		if err := global.DB.WithContext(ctx).Raw(`SELECT name FROM categories WHERE id = ?`, *p.CategoryID).Scan(&name).Error; err != nil {
+		if err := global.DB.WithContext(ctx).Model(&Category{}).
+			Where("id = ?", *p.CategoryID).Limit(1).Pluck("name", &name).Error; err != nil {
 			global.LOG.Warn("取文章分类名失败", zapErr(err))
 		}
 		d.Category = name
 	}
+	// 保留原生 SQL：post_tags JOIN tags 的投影查询，换成 GORM 需要 Preload/多表关联，更长。
 	if err := global.DB.WithContext(ctx).Raw(`
 		SELECT t.name FROM post_tags pt JOIN tags t ON t.id = pt.tag_id
 		WHERE pt.post_id = ?`, p.ID).Scan(&d.Tags).Error; err != nil {
@@ -249,16 +252,17 @@ func GetPostDetail(ctx context.Context, idOrSlug string, uid int64) (*PostDetail
 	}
 
 	if uid > 0 {
-		var liked bool
-		if err := global.DB.WithContext(ctx).Raw(
-			`SELECT EXISTS (SELECT 1 FROM likes WHERE user_id = ? AND target_type = 1 AND target_id = ?)`,
-			uid, p.ID).Scan(&liked).Error; err != nil {
+		var n int64
+		// target_type=1 表示点赞对象是文章（与 schema 的 ck_likes_target_type 一致）
+		if err := global.DB.WithContext(ctx).Table("likes").
+			Where("user_id = ? AND target_type = ? AND target_id = ?", uid, 1, p.ID).
+			Count(&n).Error; err != nil {
 			global.LOG.Warn("查询点赞状态失败", zapErr(err))
 		}
-		d.Liked = liked
+		d.Liked = n > 0
 	}
 
-	// 上下篇：按发布时间相邻
+	// 上下篇：按发布时间相邻。保留原生 SQL：这是同表相邻行窗口查询，GORM 链式表达冗长。
 	var prev, next string
 	if err := global.DB.WithContext(ctx).Raw(`
 		SELECT slug FROM posts

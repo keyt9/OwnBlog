@@ -54,6 +54,7 @@ func OptionalAuth() gin.HandlerFunc {
 		uid, ok := parseUID(c)
 		if ok {
 			c.Set(utils.UIDKey, uid)
+			c.Request = c.Request.WithContext(models.WithAuditUID(c.Request.Context(), uid))
 		}
 		c.Next()
 	}
@@ -68,6 +69,8 @@ func MustAuth() gin.HandlerFunc {
 			return
 		}
 		c.Set(utils.UIDKey, uid)
+		// 把操作人写进 request context，model 层的 BeforeCreate/Update hook 靠它自动填 created_by/updated_by。
+		c.Request = c.Request.WithContext(models.WithAuditUID(c.Request.Context(), uid))
 		c.Next()
 	}
 }

@@ -2,39 +2,37 @@ package models
 
 import (
 	"context"
-	"time"
 
 	"ownblog/global"
 )
 
-// Category 分类（单层）。
+// Category 分类（单层）。基础字段来自 BaseModel。
 type Category struct {
-	ID          int64     `gorm:"primaryKey" json:"id"`
-	Name        string    `gorm:"column:name" json:"name"`
-	Slug        string    `gorm:"column:slug" json:"slug"`
-	Description string    `gorm:"column:description" json:"description"`
-	Sort        int       `gorm:"column:sort" json:"sort"`
-	CreatedAt   time.Time `gorm:"column:created_at" json:"createdAt"`
+	BaseModel
+	Name        string `json:"name"`
+	Slug        string `json:"slug"`
+	Description string `json:"description"`
+	Sort        int    `json:"sort"`
 }
 
 func (Category) TableName() string { return "categories" }
 
-// Tag 标签。
+// Tag 标签。基础字段来自 BaseModel。
 type Tag struct {
-	ID        int64     `gorm:"primaryKey" json:"id"`
-	Name      string    `gorm:"column:name" json:"name"`
-	Slug      string    `gorm:"column:slug" json:"slug"`
-	CreatedAt time.Time `gorm:"column:created_at" json:"createdAt"`
+	BaseModel
+	Name string `json:"name"`
+	Slug string `json:"slug"`
 }
 
 func (Tag) TableName() string { return "tags" }
 
 // Setting 站点配置，value 是 JSONB。
+// 无自增 id（key 是业务主键），所以嵌 AuditFields 而不是 BaseModel：补审计与软删，但不强加 id。
 type Setting struct {
-	Key         string    `gorm:"primaryKey;column:key" json:"key"`
-	Value       string    `gorm:"column:value;type:jsonb" json:"value"`
-	Description string    `gorm:"column:description" json:"description"`
-	UpdatedAt   time.Time `gorm:"column:updated_at" json:"updatedAt"`
+	Key         string `gorm:"primaryKey" json:"key"`
+	Value       string `gorm:"type:jsonb" json:"value"`
+	Description string `json:"description"`
+	AuditFields
 }
 
 func (Setting) TableName() string { return "settings" }

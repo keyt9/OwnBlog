@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 	"strings"
+	"time"
 
 	"ownblog/global"
 	"ownblog/utils"
@@ -68,6 +69,10 @@ func UpdateCategory(ctx context.Context, req *CategoryReq) error {
 		}
 		updates["slug"] = s
 	}
+	updates["updated_at"] = time.Now().UTC()
+	if uid := auditUID(ctx); uid != nil {
+		updates["updated_by"] = *uid
+	}
 	if err := global.DB.WithContext(ctx).Model(&Category{}).
 		Where("id = ?", req.ID).Updates(updates).Error; err != nil {
 		if utils.IsUniqueViolation(err) {
@@ -88,7 +93,14 @@ func DeleteCategory(ctx context.Context, id int64) error {
 	if n > 0 {
 		return utils.ErrConflict.WithDetail("还有 " + strconv.FormatInt(n, 10) + " 篇文章在这个分类下，先移走再删")
 	}
-	if err := global.DB.WithContext(ctx).Delete(&Category{}, id).Error; err != nil {
+	now := time.Now().UTC()
+	updates := map[string]any{"deleted_at": now, "updated_at": now}
+	if uid := auditUID(ctx); uid != nil {
+		updates["deleted_by"] = *uid
+		updates["updated_by"] = *uid
+	}
+	if err := global.DB.WithContext(ctx).Model(&Category{}).
+		Where("id = ? AND deleted_at IS NULL", id).Updates(updates).Error; err != nil {
 		return utils.ErrInternal.WithErr(err)
 	}
 	return nil
@@ -130,6 +142,10 @@ func UpdateTag(ctx context.Context, req *TagReq) error {
 		}
 		updates["slug"] = s
 	}
+	updates["updated_at"] = time.Now().UTC()
+	if uid := auditUID(ctx); uid != nil {
+		updates["updated_by"] = *uid
+	}
 	if err := global.DB.WithContext(ctx).Model(&Tag{}).
 		Where("id = ?", req.ID).Updates(updates).Error; err != nil {
 		if utils.IsUniqueViolation(err) {
@@ -140,9 +156,16 @@ func UpdateTag(ctx context.Context, req *TagReq) error {
 	return nil
 }
 
-// DeleteTag 删标签，同时清掉关联（post_tags 有外键级联）。
+// DeleteTag 软删标签。post_tags 的关联行靠业务查询过滤，不在这里物理级联。
 func DeleteTag(ctx context.Context, id int64) error {
-	if err := global.DB.WithContext(ctx).Delete(&Tag{}, id).Error; err != nil {
+	now := time.Now().UTC()
+	updates := map[string]any{"deleted_at": now, "updated_at": now}
+	if uid := auditUID(ctx); uid != nil {
+		updates["deleted_by"] = *uid
+		updates["updated_by"] = *uid
+	}
+	if err := global.DB.WithContext(ctx).Model(&Tag{}).
+		Where("id = ? AND deleted_at IS NULL", id).Updates(updates).Error; err != nil {
 		return utils.ErrInternal.WithErr(err)
 	}
 	return nil

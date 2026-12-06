@@ -11,22 +11,19 @@ import (
 	"ownblog/utils"
 )
 
-// User 对应 users 表。
+// User 对应 users 表。基础字段来自 BaseModel（id / 时间戳 / 软删 / 审计操作人）。
 type User struct {
-	ID           int64          `gorm:"primaryKey" json:"id"`
-	Username     string         `gorm:"column:username" json:"username"`
-	Email        string         `gorm:"column:email" json:"email"`
-	PasswordHash string         `gorm:"column:password_hash" json:"-"`
-	Nickname     string         `gorm:"column:nickname" json:"nickname"`
-	AvatarURL    string         `gorm:"column:avatar_url" json:"avatarUrl"`
-	Bio          string         `gorm:"column:bio" json:"bio"`
-	Website      string         `gorm:"column:website" json:"website"`
-	Github       string         `gorm:"column:github" json:"github"`
-	Status       int16          `gorm:"column:status" json:"status"`
-	LastLoginAt  *time.Time     `gorm:"column:last_login_at" json:"lastLoginAt"`
-	CreatedAt    time.Time      `gorm:"column:created_at" json:"createdAt"`
-	UpdatedAt    time.Time      `gorm:"column:updated_at" json:"updatedAt"`
-	DeletedAt    gorm.DeletedAt `gorm:"column:deleted_at" json:"-"`
+	BaseModel
+	Username     string     `json:"username"`
+	Email        string     `json:"email"`
+	PasswordHash string     `json:"-"`
+	Nickname     string     `json:"nickname"`
+	AvatarURL    string     `json:"avatarUrl"`
+	Bio          string     `json:"bio"`
+	Website      string     `json:"website"`
+	Github       string     `json:"github"`
+	Status       int16      `json:"status"`
+	LastLoginAt  *time.Time `json:"lastLoginAt"`
 }
 
 func (User) TableName() string { return "users" }

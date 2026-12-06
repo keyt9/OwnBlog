@@ -54,6 +54,7 @@ func AdminCategoryDelete(c *gin.Context) {
 		c.JSON(status, gin.H{"error": msg})
 		return
 	}
+	utils.AuditLog(c, "category.delete", "category", req.ID, nil)
 	c.Status(http.StatusNoContent)
 }
 
@@ -102,5 +103,6 @@ func AdminTagDelete(c *gin.Context) {
 		c.JSON(status, gin.H{"error": msg})
 		return
 	}
+	utils.AuditLog(c, "tag.delete", "tag", req.ID, nil)
 	c.Status(http.StatusNoContent)
 }

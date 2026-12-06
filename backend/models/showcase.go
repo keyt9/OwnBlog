@@ -90,8 +90,8 @@ type ProjectDetail struct {
 func GetProject(ctx context.Context, slug string) (*ProjectDetail, error) {
 	var p struct {
 		ProjectItem
-		ContentMD   string `gorm:"column:content_md"`
-		ContentHTML string `gorm:"column:content_html"`
+		ContentMD   string
+		ContentHTML string
 	}
 	err := global.DB.WithContext(ctx).Raw(`
 		SELECT id, slug, name, summary, cover_url, role, tech_stack, repo_url, demo_url,

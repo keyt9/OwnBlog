@@ -122,5 +122,6 @@ func AdminCommentDelete(c *gin.Context) {
 		c.JSON(status, gin.H{"error": msg})
 		return
 	}
+	utils.AuditLog(c, "comment.delete", "comment", req.ID, nil)
 	c.Status(http.StatusNoContent)
 }

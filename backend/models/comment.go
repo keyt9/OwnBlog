@@ -21,20 +21,18 @@ const (
 )
 
 // Comment 对应 comments 表。只做两级：顶层 + 楼中楼，不再无限嵌套。
+// 基础字段来自 BaseModel（id / 时间戳 / 软删 / 审计操作人）。
 type Comment struct {
-	ID        int64          `gorm:"primaryKey" json:"id"`
-	PostID    int64          `gorm:"column:post_id" json:"postId"`
-	UserID    int64          `gorm:"column:user_id" json:"userId"`
-	ParentID  *int64         `gorm:"column:parent_id" json:"parentId"`
-	RootID    *int64         `gorm:"column:root_id" json:"rootId"`
-	ReplyTo   *int64         `gorm:"column:reply_to" json:"replyTo"`
-	Content   string         `gorm:"column:content" json:"content"`
-	LikeCount int64          `gorm:"column:like_count" json:"likeCount"`
-	Status    int16          `gorm:"column:status" json:"status"`
-	IPRegion  string         `gorm:"column:ip_region" json:"ipRegion"`
-	CreatedAt time.Time      `gorm:"column:created_at" json:"createdAt"`
-	UpdatedAt time.Time      `gorm:"column:updated_at" json:"updatedAt"`
-	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at" json:"-"`
+	BaseModel
+	PostID    int64  `json:"postId"`
+	UserID    int64  `json:"userId"`
+	ParentID  *int64 `json:"parentId"`
+	RootID    *int64 `json:"rootId"`
+	ReplyTo   *int64 `json:"replyTo"`
+	Content   string `json:"content"`
+	LikeCount int64  `json:"likeCount"`
+	Status    int16  `json:"status"`
+	IPRegion  string `json:"ipRegion"`
 }
 
 func (Comment) TableName() string { return "comments" }
@@ -139,17 +137,17 @@ func CreateComment(ctx context.Context, req *CreateCommentReq, uid int64, isAdmi
 // 规则：只返回 status=1；作者自己能看到自己待审的那条（带 status 标记）。
 func ListComments(ctx context.Context, postID int64, viewerID int64) ([]CommentItem, error) {
 	type row struct {
-		ID          int64     `gorm:"column:id"`
-		Content     string    `gorm:"column:content"`
-		Status      int16     `gorm:"column:status"`
-		LikeCount   int64     `gorm:"column:like_count"`
-		CreatedAt   time.Time `gorm:"column:created_at"`
-		UserID      int64     `gorm:"column:user_id"`
-		Nickname    string    `gorm:"column:nickname"`
-		AvatarURL   string    `gorm:"column:avatar_url"`
-		ParentID    *int64    `gorm:"column:parent_id"`
-		RootID      *int64    `gorm:"column:root_id"`
-		ReplyToName string    `gorm:"column:reply_to_name"`
+		ID          int64
+		Content     string
+		Status      int16
+		LikeCount   int64
+		CreatedAt   time.Time
+		UserID      int64
+		Nickname    string
+		AvatarURL   string
+		ParentID    *int64
+		RootID      *int64
+		ReplyToName string
 	}
 	var rows []row
 	err := global.DB.WithContext(ctx).Raw(`
@@ -230,16 +228,16 @@ func AdminListComments(ctx context.Context, status *int16, page, perPage int) ([
 	}
 
 	type row struct {
-		ID        int64     `gorm:"column:id"`
-		Content   string    `gorm:"column:content"`
-		Status    int16     `gorm:"column:status"`
-		LikeCount int64     `gorm:"column:like_count"`
-		CreatedAt time.Time `gorm:"column:created_at"`
-		UserID    int64     `gorm:"column:user_id"`
-		Nickname  string    `gorm:"column:nickname"`
-		Avatar    string    `gorm:"column:avatar_url"`
-		PostTitle string    `gorm:"column:post_title"`
-		PostSlug  string    `gorm:"column:post_slug"`
+		ID        int64
+		Content   string
+		Status    int16
+		LikeCount int64
+		CreatedAt time.Time
+		UserID    int64
+		Nickname  string
+		AvatarURL string
+		PostTitle string
+		PostSlug  string
 	}
 	var rows []row
 	err := tx.Select(`
@@ -260,24 +258,36 @@ func AdminListComments(ctx context.Context, status *int16, page, perPage int) ([
 	items := make([]CommentItem, 0, len(rows))
 	for _, r := range rows {
 		it := toCommentItem(r.ID, r.Content, r.Status, r.LikeCount, r.CreatedAt,
-			r.UserID, r.Nickname, r.Avatar, "")
+			r.UserID, r.Nickname, r.AvatarURL, "")
 		items = append(items, it)
 	}
 	return items, total, nil
 }
 
-// ModerateComment 审核：通过 / 隐藏 / 删除。
-func ModerateComment(ctx context.Context, id int64, status int16) error {
+// findComment 取单条评论，统一把「不存在」映射成带业务文案的 404。
+func findComment(ctx context.Context, id int64) (*Comment, error) {
 	var c Comment
 	if err := global.DB.WithContext(ctx).First(&c, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return utils.ErrNotFound.WithDetail("评论不存在")
+			return nil, utils.ErrNotFound.WithDetail("评论不存在")
 		}
-		return utils.ErrInternal.WithErr(err)
+		return nil, utils.ErrInternal.WithErr(err)
+	}
+	return &c, nil
+}
+
+// ModerateComment 审核：通过 / 隐藏 / 删除。
+func ModerateComment(ctx context.Context, id int64, status int16) error {
+	c, err := findComment(ctx, id)
+	if err != nil {
+		return err
+	}
+	updates := map[string]any{"status": status, "updated_at": time.Now().UTC()}
+	if uid := auditUID(ctx); uid != nil {
+		updates["updated_by"] = *uid // Updates(map) 不触发 hook，这里显式补操作人
 	}
 	if err := global.DB.WithContext(ctx).Model(&Comment{}).
-		Where("id = ?", id).
-		Updates(map[string]any{"status": status, "updated_at": time.Now().UTC()}).Error; err != nil {
+		Where("id = ?", id).Updates(updates).Error; err != nil {
 		return utils.ErrInternal.WithErr(err)
 	}
 	refreshCommentCount(ctx, c.PostID)
@@ -286,16 +296,23 @@ func ModerateComment(ctx context.Context, id int64, status int16) error {
 
 // DeleteComment 软删（status=3 + deleted_at），保留记录便于审计。
 func DeleteComment(ctx context.Context, id int64) error {
-	var c Comment
-	if err := global.DB.WithContext(ctx).First(&c, id).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return utils.ErrNotFound.WithDetail("评论不存在")
-		}
-		return utils.ErrInternal.WithErr(err)
+	c, err := findComment(ctx, id)
+	if err != nil {
+		return err
+	}
+	now := time.Now().UTC()
+	// status=3 让前台过滤掉，deleted_at 让 GORM 软删语义生效，两者都写保持双保险
+	updates := map[string]any{
+		"status":     CommentDeleted,
+		"updated_at": now,
+		"deleted_at": now,
+	}
+	if uid := auditUID(ctx); uid != nil {
+		updates["deleted_by"] = *uid
+		updates["updated_by"] = *uid
 	}
 	if err := global.DB.WithContext(ctx).Model(&Comment{}).
-		Where("id = ?", id).
-		Updates(map[string]any{"status": CommentDeleted, "updated_at": time.Now().UTC()}).Error; err != nil {
+		Where("id = ?", id).Updates(updates).Error; err != nil {
 		return utils.ErrInternal.WithErr(err)
 	}
 	refreshCommentCount(ctx, c.PostID)

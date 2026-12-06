@@ -180,6 +180,9 @@ func UpdatePost(ctx context.Context, req *UpdatePostReq, uid int64, canAny bool)
 		"published_at":  publishedAt,
 		"updated_at":    time.Now().UTC(),
 	}
+	if uid := auditUID(ctx); uid != nil {
+		updates["updated_by"] = *uid // Updates(map) 不触发 hook，显式补操作人
+	}
 
 	err = global.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&Post{}).Where("id = ?", p.ID).Updates(updates).Error; err != nil {
@@ -215,6 +218,9 @@ func SetPostStatus(ctx context.Context, id int64, status int16, uid int64, canAn
 		now := time.Now().UTC()
 		updates["published_at"] = now
 	}
+	if id := auditUID(ctx); id != nil {
+		updates["updated_by"] = *id
+	}
 	if err := global.DB.WithContext(ctx).Model(&Post{}).Where("id = ?", id).Updates(updates).Error; err != nil {
 		return utils.ErrInternal.WithErr(err)
 	}
@@ -233,7 +239,16 @@ func DeletePost(ctx context.Context, id int64, uid int64, canAny bool) error {
 	if p.AuthorID != uid && !canAny {
 		return utils.ErrNotFound.WithDetail("文章不存在")
 	}
-	if err := global.DB.WithContext(ctx).Delete(&Post{}, id).Error; err != nil {
+	// 软删进回收站：显式写 deleted_at（不物理删），同时补 deleted_by 审计。
+	// 不用 Delete(&Post{})：GORM 软删只更新 deleted_at，读不到结构体里的 deleted_by。
+	now := time.Now().UTC()
+	updates := map[string]any{"deleted_at": now, "updated_at": now}
+	if uid := auditUID(ctx); uid != nil {
+		updates["deleted_by"] = *uid
+		updates["updated_by"] = *uid
+	}
+	if err := global.DB.WithContext(ctx).Model(&Post{}).
+		Where("id = ? AND deleted_at IS NULL", p.ID).Updates(updates).Error; err != nil {
 		return utils.ErrInternal.WithErr(err)
 	}
 	return nil
@@ -250,7 +265,8 @@ func GetPostForEdit(ctx context.Context, id int64) (map[string]any, error) {
 	}
 
 	var tagIDs []int64
-	if err := global.DB.WithContext(ctx).Raw(`SELECT tag_id FROM post_tags WHERE post_id = ?`, p.ID).Scan(&tagIDs).Error; err != nil {
+	if err := global.DB.WithContext(ctx).Table("post_tags").
+		Where("post_id = ?", p.ID).Pluck("tag_id", &tagIDs).Error; err != nil {
 		global.LOG.Warn("取文章标签 id 失败", zapErr(err))
 	}
 	if tagIDs == nil {
@@ -276,7 +292,10 @@ func GetPostForEdit(ctx context.Context, id int64) (map[string]any, error) {
 	}, nil
 }
 
-// replaceTags 覆盖式写标签关联。用 ON CONFLICT 忽略重复。
+// replaceTags 覆盖式重写文章的标签关联。
+// 保留原生 DELETE + INSERT ... ON CONFLICT：这是「关联行同步」不是业务删除，
+// 必须物理删掉旧关联再写新的；若走 GORM 软删，复合主键 (post_id, tag_id) 会因为旧行
+// 仍占位而无法重新插入同一个标签（软删关联表需要部分唯一索引才能解决，反而更复杂）。
 func replaceTags(tx *gorm.DB, postID int64, tagIDs []int64) error {
 	if err := tx.Exec(`DELETE FROM post_tags WHERE post_id = ?`, postID).Error; err != nil {
 		return err

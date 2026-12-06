@@ -160,6 +160,7 @@ func AdminPostDelete(c *gin.Context) {
 			c.JSON(status, gin.H{"error": msg})
 			return
 		}
+		utils.AuditLog(c, "post.delete", "post", id, nil)
 	}
 	c.Status(http.StatusNoContent)
 }
