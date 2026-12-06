@@ -2,6 +2,7 @@ import axios, { AxiosError, type AxiosInstance } from 'axios'
 import type { Problem } from '@/types/api'
 
 const tokenKey = 'ownblog.accessToken'
+const refreshTokenKey = 'ownblog.refreshToken'
 
 /**
  * 全站只有一个请求实例。后端是"统一 POST + JSON body"，
@@ -52,14 +53,51 @@ export function toProblem(err: unknown): Problem {
   return { title: '未知错误', status: 0 }
 }
 
+// 刷新中的共享 Promise：并发请求同时 401 时只发一次刷新，避免刷新风暴
+let refreshing: Promise<string> | null = null
+
+/** 用 refreshToken 换新 access。直接用 axios，不再走本实例的拦截器，避免递归。 */
+async function refreshAccessToken(): Promise<string> {
+  const refresh = localStorage.getItem(refreshTokenKey)
+  if (!refresh) throw new Error('no refresh token')
+
+  const baseURL = import.meta.env.VITE_API_BASE ?? '/api/v1'
+  const { data } = await axios.post<{ accessToken: string }>(`${baseURL}/sessions/refresh`, {
+    refreshToken: refresh,
+  })
+  localStorage.setItem(tokenKey, data.accessToken)
+  return data.accessToken
+}
+
 http.interceptors.response.use(
   (res) => res,
-  (err: unknown) => {
+  async (err: unknown) => {
     const problem = toProblem(err)
-    // 401 只清凭证，不做跳转——跳转交给路由守卫，避免在公共页把人踢走
+    const ax = err as AxiosError
+    const config = ax?.config as (typeof ax.config & { _retry?: boolean }) | undefined
+    const url = config?.url ?? ''
+
+    // 401 先尝试续期；登录/刷新接口自己的 401 不续期，否则会递归
+    const canRefresh = problem.status === 401 && config && !config._retry && !url.includes('/sessions/')
+    if (canRefresh) {
+      try {
+        refreshing = refreshing ?? refreshAccessToken()
+        const access = await refreshing
+        refreshing = null
+
+        config._retry = true
+        config.headers.Authorization = `Bearer ${access}`
+        return http.request(config)
+      } catch {
+        refreshing = null
+        token.clear()
+        return Promise.reject(problem)
+      }
+    }
+
+    // 刷新失败、或本来就不该续期的 401：清凭证，跳转交给路由守卫
     if (problem.status === 401) {
-      localStorage.removeItem(tokenKey)
-      localStorage.removeItem('ownblog.refreshToken')
+      token.clear()
     }
     return Promise.reject(problem)
   },
@@ -67,13 +105,14 @@ http.interceptors.response.use(
 
 export const token = {
   get: () => localStorage.getItem(tokenKey),
+  getRefresh: () => localStorage.getItem(refreshTokenKey),
   set: (access: string, refresh: string) => {
     localStorage.setItem(tokenKey, access)
-    localStorage.setItem('ownblog.refreshToken', refresh)
+    localStorage.setItem(refreshTokenKey, refresh)
   },
   clear: () => {
     localStorage.removeItem(tokenKey)
-    localStorage.removeItem('ownblog.refreshToken')
+    localStorage.removeItem(refreshTokenKey)
   },
 }
 

@@ -62,6 +62,7 @@ func Setup() *gin.Engine {
 		v1.POST("/captcha/create", controllers.CaptchaCreate)
 		v1.POST("/users/create", controllers.Register)
 		v1.POST("/sessions/create", controllers.SessionCreate)
+		v1.POST("/sessions/refresh", controllers.RefreshToken)
 
 		// —— 文章（公开，带 token 时多返回 liked）——
 		posts := v1.Group("/posts", middlewares.OptionalAuthentication())

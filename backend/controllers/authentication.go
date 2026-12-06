@@ -3,6 +3,7 @@ package controllers
 import (
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -81,21 +82,30 @@ func SessionCreate(c *gin.Context) {
 	}
 
 	ctx := c.Request.Context()
+
+	// 锁定期内即使密码正确也不放行：否则爆破只要蒙对一次就成功
+	if utils.LoginLocked(ctx, req.Account) {
+		c.Header("Retry-After", strconv.Itoa(loginLockSeconds))
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "尝试次数过多，请 15 分钟后再试"})
+		return
+	}
+
 	u, err := models.FindUserByAccount(ctx, req.Account)
 	if err != nil {
-		status, msg := utils.ErrorStatus(err)
-		c.JSON(status, gin.H{"error": msg})
+		rejectLogin(c, req.Account, err)
 		return
 	}
 	// 账号不存在与密码错误返回同一句话，避免枚举
 	if !utils.CheckPassword(u.PasswordHash, req.Password) {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "账号或密码错误"})
+		rejectLogin(c, req.Account, nil)
 		return
 	}
 	if u.Status == 0 {
 		c.JSON(http.StatusForbidden, gin.H{"error": "账号已被禁用"})
 		return
 	}
+
+	utils.ClearLoginFailure(ctx, req.Account)
 
 	accessTTL := time.Duration(global.CONF.JWT.AccessTTLMin) * time.Minute
 	refreshTTL := time.Duration(global.CONF.JWT.RefreshTTLDay) * 24 * time.Hour
@@ -125,6 +135,65 @@ func SessionCreate(c *gin.Context) {
 		ExpiresIn:    int(accessTTL.Seconds()),
 		User:         u.ToPublic(),
 		Permissions:  perms,
+	})
+}
+
+// loginLockSeconds 与 utils 里的锁定窗口保持一致，用于 Retry-After。
+const loginLockSeconds = 900
+
+// rejectLogin 统一处理登录失败：先判内部错误，再记失败次数，达到上限就锁。
+// 账号不存在与密码错误返回同一句话，避免枚举账号。
+func rejectLogin(c *gin.Context, account string, cause error) {
+	if cause != nil {
+		if status, msg := utils.ErrorStatus(cause); status >= http.StatusInternalServerError {
+			c.JSON(status, gin.H{"error": msg})
+			return
+		}
+	}
+
+	if locked, wait := utils.RecordLoginFailure(c.Request.Context(), account); locked {
+		c.Header("Retry-After", strconv.Itoa(wait))
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "尝试次数过多，请 15 分钟后再试"})
+		return
+	}
+	c.JSON(http.StatusUnauthorized, gin.H{"error": "账号或密码错误"})
+}
+
+// RefreshToken 处理 POST /api/v1/sessions/refresh。
+// v1 不轮换：只换 access，refresh 在 7 天内固定复用，无状态、无黑名单、并发刷新不会误杀。
+func RefreshToken(c *gin.Context) {
+	var req struct {
+		RefreshToken string `json:"refreshToken"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.RefreshToken) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "缺少 refreshToken"})
+		return
+	}
+
+	claims, err := utils.Parse(req.RefreshToken, global.CONF.JWT.RefreshSecret, "refresh", global.CONF.JWT.Issuer)
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "登录状态已失效，请重新登录"})
+		return
+	}
+
+	ctx := c.Request.Context()
+	var u models.User
+	if err := global.DB.WithContext(ctx).First(&u, claims.UserID).Error; err != nil || u.Status != 1 {
+		// 用户被禁用或已删除时，未过期的 refresh 也不能用
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "登录状态已失效，请重新登录"})
+		return
+	}
+
+	accessTTL := time.Duration(global.CONF.JWT.AccessTTLMin) * time.Minute
+	access, err := utils.Sign(u.ID, "access", global.CONF.JWT.AccessSecret, accessTTL, global.CONF.JWT.Issuer)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "服务暂时不可用"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"accessToken": access,
+		"expiresIn":   int(accessTTL.Seconds()),
 	})
 }
 
