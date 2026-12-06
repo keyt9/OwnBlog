@@ -56,7 +56,8 @@ backend/
 - **禁止** `!important`、`!m-0` 这类 v3 前缀写法（v4 是后缀 `m-0!`，但本项目干脆不用）、禁止用 Tailwind 覆盖 AntD 组件自身样式。
 - 特殊组件自行封装，**不要用 AntD 的 modal/drawer 做文章预览**：文章详情是自封装的 `Teleport` 全屏层（`role="dialog"` + `aria-modal` + body 锁滚动 + `#app` inert + Esc 关闭）。
 - 后台**无顶部导航栏**，只有 Sider；前台导航三态（未登录=登录/注册，已登录=用户名，有 `post:publish` 才显示后台入口）。
-- **目录按功能模块组织**：页面放 `src/modules/<feature>/views/<View>/index.vue`（每个页面一个文件夹），模块专用组件放 `src/modules/<feature>/components/`；`src/components/base/` 只保留跨模块通用件（LazyImage / SkeletonBlock / CardRail）。路由用 `@/modules/...` 引用。
+- **目录按功能模块组织**：页面放 `src/views/<feature>/<View>/index.vue`（每个页面一个文件夹），模块专用组件放 `src/views/<feature>/components/`；`src/components/base/` 只保留跨模块通用件（LazyImage / SkeletonBlock / CardRail）。路由用 `@/views/...` 引用。
+- **禁止在模块目录下再套一层 `views/`**：`src/modules/<feature>/views/<View>/` 这套结构 2026-12-06 已被废弃，不要改回去。
 - **三环境**：`.env.development` / `.env.test` / `.env.production`，变量 `VITE_APP_ENV`、`VITE_API_BASE`、`VITE_API_TARGET`、`VITE_USE_MOCK`、`VITE_SOURCEMAP`；`vite.config.ts` 用 `defineConfig(({ mode }) => ...)` + `loadEnv` 按 mode 读取。
 - **分包**：Vite 8 已换 Rolldown，必须用 `build.rolldownOptions.output.codeSplitting.groups` 且**每组写 `minSize: 0`**；对象形式 `manualChunks` 会直接构建失败。产物含 `vendor-vue` / `vendor-antd` / `vendor-misc` 三块，并由 `vite-plugin-compression` 预生成 `.gz`。
 
