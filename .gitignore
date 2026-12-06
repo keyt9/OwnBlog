@@ -24,3 +24,13 @@ uploads/
 .DS_Store
 .idea/
 .vscode/
+
+# AI 协作与规范文件：只在本地，禁止入库
+/skills
+/AGENTS.md
+/CLAUDE.md
+/agent.md
+/.claude
+/.codex
+/.cursor
+/.workbuddy

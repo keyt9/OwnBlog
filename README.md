@@ -57,8 +57,15 @@ cd backend && go build ./... && go test ./...
 cd frontend && pnpm build     # vue-tsc --noEmit && vite build
 ```
 
-## AI 协作
+## 仓库内容
 
-- `AGENTS.md` — 所有 AI 编码代理的项目约束（接口全 POST、gin MVC 扁平目录、Tailwind 4 + AntDV、GSAP 动效、地图合规红线等）。`CLAUDE.md` 导入它，`agent.md` 是指向它的兼容软链。
-- `skills/` — 项目级 AI 技能包真源（11 个 `SKILL.md`）：`oil-ui`、`oil-motion-effect`、8 个 GSAP 官方 skill、高德 `amap-jsapi-skill`。来源、版本、许可证与更新方式见 `skills/README.md`。
-- `.claude/skills`、`.codex/skills`、`.cursor/skills`、`.workbuddy/skills` 均软链到 `skills/`，各宿主打开本仓库即可发现，不重复存文件。
+**本仓库只提交前端与后端代码**：`frontend/`、`backend/`、`deploy/`，以及 `README.md` / `LICENSE` / `.gitignore`。
+
+以下内容**只在本地存在、不进 git**（已写进 `.gitignore`）：
+
+- `AGENTS.md` / `CLAUDE.md` / `agent.md` — AI 编码代理的项目约束，本地保留即可。
+- `skills/` — 项目级 AI 技能包（`oil-ui`、`oil-motion-effect`、8 个 GSAP skill、高德 `amap-jsapi-skill` 等）。
+- `.claude/skills`、`.codex/skills`、`.cursor/skills`、`.workbuddy/skills` — 各宿主到 `skills/` 的软链。
+- `docs/` — 架构总纲、前后端规范、功能清单、页面设计等设计文档。
+
+需要这些协作文件时从本地拷入，或另走私有仓库同步，**不要提交到本仓库**。
