@@ -1,23 +1,36 @@
-import { post } from '@/utils/request'
+import { request } from '@/utils/request'
 import type { ListQuery, Paginated, PostListItem } from '@/types/api'
 
-/** 后台文章。路径末段是动作，所有参数在 body。 */
+/** 后台文章。每个方法显式声明 method，参数全在 body。 */
 export const adminPostApi = {
-  list: (q: ListQuery = {}) => post<Paginated<PostListItem>>('/admin/posts/list', q),
+  list: (q: ListQuery = {}) =>
+    request<Paginated<PostListItem>>({ method: 'POST', url: '/admin/posts/list', data: q }),
 
-  detail: (id: number) => post<PostForm>('/admin/posts/detail', { id }),
+  detail: (id: number) =>
+    request<PostForm>({ method: 'POST', url: '/admin/posts/detail', data: { id } }),
 
   create: (body: PostPayload) =>
-    post<{ id: number; slug: string; status: number }>('/admin/posts/create', body),
+    request<{ id: number; slug: string; status: number }>({
+      method: 'POST',
+      url: '/admin/posts/create',
+      data: body,
+    }),
 
   update: (body: PostPayload & { id: number }) =>
-    post<{ id: number; slug: string; status: number }>('/admin/posts/update', body),
+    request<{ id: number; slug: string; status: number }>({
+      method: 'POST',
+      url: '/admin/posts/update',
+      data: body,
+    }),
 
-  publish: (id: number) => post<{ id: number; status: number }>('/admin/posts/publish', { id }),
+  publish: (id: number) =>
+    request<{ id: number; status: number }>({ method: 'POST', url: '/admin/posts/publish', data: { id } }),
 
-  unpublish: (id: number) => post<{ id: number; status: number }>('/admin/posts/unpublish', { id }),
+  unpublish: (id: number) =>
+    request<{ id: number; status: number }>({ method: 'POST', url: '/admin/posts/unpublish', data: { id } }),
 
-  remove: (id: number) => post<void>('/admin/posts/delete', { id }),
+  remove: (id: number) =>
+    request<void>({ method: 'POST', url: '/admin/posts/delete', data: { id } }),
 }
 
 export interface PostPayload {

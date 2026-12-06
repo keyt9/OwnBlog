@@ -1,4 +1,4 @@
-import { post } from '@/utils/request'
+import { request } from '@/utils/request'
 
 export interface CategoryRow {
   id: number
@@ -16,17 +16,25 @@ export interface TagRow {
 
 export const adminTaxonomyApi = {
   createCategory: (body: { name: string; slug?: string; description?: string; sort?: number }) =>
-    post<CategoryRow>('/admin/categories/create', body),
+    request<CategoryRow>({ method: 'POST', url: '/admin/categories/create', data: body }),
 
-  updateCategory: (body: { id: number; name: string; slug?: string; description?: string; sort?: number }) =>
-    post<unknown>('/admin/categories/update', body),
+  updateCategory: (body: {
+    id: number
+    name: string
+    slug?: string
+    description?: string
+    sort?: number
+  }) => request<unknown>({ method: 'POST', url: '/admin/categories/update', data: body }),
 
-  removeCategory: (id: number) => post<void>('/admin/categories/delete', { id }),
+  removeCategory: (id: number) =>
+    request<void>({ method: 'POST', url: '/admin/categories/delete', data: { id } }),
 
-  createTag: (body: { name: string; slug?: string }) => post<TagRow>('/admin/tags/create', body),
+  createTag: (body: { name: string; slug?: string }) =>
+    request<TagRow>({ method: 'POST', url: '/admin/tags/create', data: body }),
 
   updateTag: (body: { id: number; name: string; slug?: string }) =>
-    post<unknown>('/admin/tags/update', body),
+    request<unknown>({ method: 'POST', url: '/admin/tags/update', data: body }),
 
-  removeTag: (id: number) => post<void>('/admin/tags/delete', { id }),
+  removeTag: (id: number) =>
+    request<void>({ method: 'POST', url: '/admin/tags/delete', data: { id } }),
 }

@@ -1,6 +1,10 @@
-import { post } from '@/utils/request'
+import { request } from '@/utils/request'
 import type { FeatureFlags, SiteInfo } from '@/types/api'
 
 export const siteApi = {
-  detail: () => post<{ site: SiteInfo | null; features: FeatureFlags | null }>('/site/detail'),
+  detail: () =>
+    request<{ site: SiteInfo | null; features: FeatureFlags | null }>({
+      method: 'POST',
+      url: '/site/detail',
+    }),
 }

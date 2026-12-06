@@ -1,4 +1,4 @@
-import { post } from '@/utils/request'
+import { request } from '@/utils/request'
 
 export interface SkillItem {
   id: number
@@ -44,13 +44,18 @@ export interface InterestItem {
 }
 
 export const showcaseApi = {
-  skills: () => post<{ items: SkillItem[] }>('/skills/list'),
+  skills: () => request<{ items: SkillItem[] }>({ method: 'POST', url: '/skills/list' }),
 
   projects: (featuredOnly = false) =>
-    post<{ items: ProjectItem[] }>('/projects/list', { featuredOnly }),
+    request<{ items: ProjectItem[] }>({ method: 'POST', url: '/projects/list', data: { featuredOnly } }),
 
-  project: (slug: string) => post<ProjectDetail>('/projects/detail', { slug }),
+  project: (slug: string) =>
+    request<ProjectDetail>({ method: 'POST', url: '/projects/detail', data: { slug } }),
 
   interests: (category?: InterestCategory) =>
-    post<{ items: InterestItem[] }>('/interests/list', category ? { category } : {}),
+    request<{ items: InterestItem[] }>({
+      method: 'POST',
+      url: '/interests/list',
+      data: category ? { category } : {},
+    }),
 }

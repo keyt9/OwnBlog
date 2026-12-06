@@ -1,12 +1,17 @@
-import { post, token } from '@/utils/request'
+import { request, token } from '@/utils/request'
 import type { Author, LoginResult } from '@/types/api'
 
 export const authApi = {
   async login(account: string, password: string): Promise<LoginResult> {
-    const data = await post<LoginResult>('/sessions/create', { account, password })
+    const data = await request<LoginResult>({
+      method: 'POST',
+      url: '/sessions/create',
+      data: { account, password },
+    })
     token.set(data.accessToken, data.refreshToken)
     return data
   },
 
-  profile: () => post<{ user: Author; permissions: string[] }>('/users/profile'),
+  profile: () =>
+    request<{ user: Author; permissions: string[] }>({ method: 'POST', url: '/users/profile' }),
 }
