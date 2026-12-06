@@ -1,12 +1,23 @@
 package router
 
 import (
+	"time"
+
 	"github.com/gin-gonic/gin"
 
 	"ownblog/controllers"
 	"ownblog/global"
 	"ownblog/middlewares"
 )
+
+// 路由级限流规则：集中放这里，handler 里不写 if。
+// 没配的路由由 GlobalLimit 兜底（单 IP 300/分）。
+var limitRules = map[string]middlewares.LimitRule{
+	"/api/v1/captcha/create":   {Bucket: 20, Per: time.Hour},   // 验证码接口自己也会生成 PNG + 写 Redis
+	"/api/v1/users/create":     {Bucket: 3, Per: time.Hour},    // 注册：真人一小时内不会注册 4 个号
+	"/api/v1/sessions/create":  {Bucket: 5, Per: time.Minute},  // 登录：bcrypt 250ms/次，必须卡死
+	"/api/v1/sessions/refresh": {Bucket: 30, Per: time.Minute}, // 刷新：前端 401 时自动触发，留足余量
+}
 
 // Setup 注册所有路由。
 // 全站统一 POST + JSON body：方法不承载语义，动作写在路径末段。
@@ -20,19 +31,21 @@ func Setup() *gin.Engine {
 	r.MaxMultipartMemory = 8 << 20 // 8MB，上传走磁盘缓冲而不是全塞内存
 
 	// 中间件顺序有讲究：
-	// Recovery 最外层兜 panic；RequestID 要早于日志；CORS 早于限流（预检不吃配额）。
+	// Recovery 最外层兜 panic；RequestID 要早于日志；CORS 早于限流（预检不吃配额）；
+	// GlobalLimit 在认证之前——未认证的洪水要最先挡掉，省掉后面的 bcrypt 与 DB。
 	r.Use(
 		middlewares.Recovery(),
 		middlewares.RequestID(),
 		middlewares.AccessLog(),
 		middlewares.CORS(),
+		middlewares.GlobalLimit(),
 	)
 
 	// 探针：Docker/K8s 只发 GET，属于全 POST 的合法例外
 	r.GET("/healthz", controllers.Health)
 	r.GET("/readyz", controllers.Ready)
 
-	v1 := r.Group("/api/v1")
+	v1 := r.Group("/api/v1", middlewares.RouteLimit(limitRules))
 	{
 		// —— 站点 ——
 		v1.POST("/site/detail", controllers.SiteDetail)

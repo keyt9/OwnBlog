@@ -53,6 +53,9 @@ func ListTags(ctx context.Context) ([]Tag, error) {
 
 // GetSetting 读一条配置，找不到返回空字符串。
 func GetSetting(ctx context.Context, key string) string {
+	if global.DB == nil {
+		return ""
+	}
 	var s Setting
 	if err := global.DB.WithContext(ctx).Where("key = ?", key).First(&s).Error; err != nil {
 		return ""
