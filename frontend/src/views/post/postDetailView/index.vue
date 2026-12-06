@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { postApi } from '@/api/post'
 import { commentApi, type CommentItem } from '@/api/comment'
@@ -200,9 +200,7 @@ onBeforeUnmount(() => {
             </h2>
 
             <div v-if="!userStore.loggedIn" class="flex items-center gap-3 p-3.5 border border-dashed border-line rounded-lg">
-              <RouterLink to="/login">
-                <a-button type="primary" size="small">登录后评论</a-button>
-              </RouterLink>
+              <a-button type="primary" size="small" @click="router.push('/login')">登录后评论</a-button>
               <span class="text-[13px] text-ink-2">不支持匿名评论</span>
             </div>
 
@@ -256,13 +254,9 @@ onBeforeUnmount(() => {
           </section>
 
           <nav class="flex justify-between gap-3 mt-10 pt-6 border-t border-line">
-            <RouterLink v-if="post.prevSlug" :to="`/posts/${post.prevSlug}`">
-              <a-button>← 上一篇</a-button>
-            </RouterLink>
+            <a-button v-if="post.prevSlug" @click="router.push('/posts/' + post.prevSlug)">← 上一篇</a-button>
             <span v-else />
-            <RouterLink v-if="post.nextSlug" :to="`/posts/${post.nextSlug}`">
-              <a-button>下一篇 →</a-button>
-            </RouterLink>
+            <a-button v-if="post.nextSlug" @click="router.push('/posts/' + post.nextSlug)">下一篇 →</a-button>
           </nav>
         </article>
 

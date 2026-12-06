@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 
 const route = useRoute()
@@ -40,7 +40,7 @@ onMounted(() => {
   <a-layout class="min-h-screen">
     <a-layout-sider v-model:collapsed="collapsed" collapsible :width="220" theme="light">
       <div class="h-14 flex items-center px-4 font-serif text-[17px] font-bold">
-        <RouterLink to="/" class="text-ink">OwnBlog</RouterLink>
+        <a class="cursor-pointer text-ink" @click="router.push('/')">OwnBlog</a>
       </div>
 
       <a-menu
@@ -51,7 +51,7 @@ onMounted(() => {
       />
 
       <div class="px-4 py-4 text-[13px] text-ink-2 border-t border-line mt-2">
-        <RouterLink to="/" class="block mb-1">← 回前台</RouterLink>
+        <a class="block mb-1 cursor-pointer" @click="router.push('/')">← 回前台</a>
         <span class="truncate block">
           {{ userStore.user?.nickname || userStore.user?.username || '未登录' }}
         </span>

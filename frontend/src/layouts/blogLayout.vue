@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
-import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+
+// 页面跳转统一走方法内的 router.push，模板里不出现 RouterLink
+const goSection = (id: string) => router.push({ path: '/', hash: `#${id}` })
 
 const scrolled = ref(false)
 const activeAnchor = ref('home')
@@ -75,24 +78,27 @@ function onUserMenu({ key }: { key: string | number }) {
     :class="scrolled ? 'border-b border-line bg-bg/90 backdrop-blur' : 'border-b border-transparent'"
   >
     <div class="w-full max-w-[1120px] mx-auto px-6 flex items-center gap-6">
-      <RouterLink to="/" class="shrink-0 whitespace-nowrap font-serif text-[19px] font-bold tracking-tight">
+      <a
+        class="shrink-0 cursor-pointer whitespace-nowrap font-serif text-[19px] font-bold tracking-tight"
+        @click="router.push('/')"
+      >
         OwnBlog
-      </RouterLink>
+      </a>
 
       <nav class="hidden md:flex items-center gap-5 mr-auto min-w-0" aria-label="主导航">
-        <RouterLink
+        <a
           v-for="item in navItems"
           :key="item.id"
-          :to="{ path: '/', hash: `#${item.id}` }"
-          class="shrink-0 whitespace-nowrap text-sm pb-1 border-b-2 transition-colors"
+          class="shrink-0 cursor-pointer whitespace-nowrap text-sm pb-1 border-b-2 transition-colors"
           :class="
             isActive(item.id)
               ? 'text-ink border-primary'
               : 'text-ink-2 border-transparent hover:text-ink'
           "
+          @click="goSection(item.id)"
         >
           {{ item.label }}
-        </RouterLink>
+        </a>
       </nav>
 
       <div class="flex items-center gap-2 ml-auto md:ml-0 shrink-0">

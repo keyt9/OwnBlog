@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { postApi } from '@/api/post'
 import { showcaseApi, type InterestItem, type ProjectItem, type SkillItem } from '@/api/showcase'
 import type { PostListItem } from '@/types/api'
@@ -11,6 +11,13 @@ import SkeletonBlock from '@/components/base/skeletonBlock.vue'
 import { mockInterests, mockProjects, mockSkills } from '@/mocks/showcase'
 
 type LoadState = 'loading' | 'ready' | 'error'
+
+const router = useRouter()
+
+// 跳转统一走方法内的 router.push，模板不出现 RouterLink
+const goProject = (project: ProjectItem) => {
+  router.push(project.slug ? `/projects/${project.slug}` : '/projects')
+}
 
 const posts = ref<PostListItem[]>([])
 const state = ref<LoadState>('loading')
@@ -155,7 +162,7 @@ const roles = [
         这里放一句自我介绍：在做什么方向、做过什么、想聊什么。
       </p>
       <div class="flex gap-3">
-        <a-button type="primary" size="large" @click="$router.push('/posts')">看文章</a-button>
+        <a-button type="primary" size="large" @click="router.push('/posts')">看文章</a-button>
         <a-button size="large" href="#contact">联系我</a-button>
       </div>
     </div>
@@ -229,11 +236,11 @@ const roles = [
       </div>
 
       <div class="grid gap-5 md:grid-cols-2">
-        <RouterLink
+        <a
           v-for="p in displayProjects"
           :key="p.id"
-          :to="p.slug ? `/projects/${p.slug}` : '/projects'"
-          class="block rounded-[10px] border border-line bg-surface p-5 transition-colors hover:border-ink-2"
+          class="block cursor-pointer rounded-[10px] border border-line bg-surface p-5 transition-colors hover:border-ink-2"
+          @click="goProject(p)"
         >
           <h3 class="text-[17px] font-medium mb-2">{{ p.name }}</h3>
           <p class="text-[13.5px] text-ink-2 line-clamp-2">{{ p.summary }}</p>
@@ -241,7 +248,7 @@ const roles = [
           <div v-if="p.techStack" class="flex flex-wrap gap-1.5 mt-3">
             <a-tag v-for="t in p.techStack.split(',')" :key="t" class="m-0">{{ t.trim() }}</a-tag>
           </div>
-        </RouterLink>
+        </a>
       </div>
     </div>
   </section>
@@ -280,7 +287,7 @@ const roles = [
           <h2 class="text-[26px] font-semibold tracking-tight">文章</h2>
           <p class="text-sm text-ink-2 mt-1">点开是全屏预览，关掉回到原位</p>
         </div>
-        <RouterLink to="/posts" class="text-sm text-ink-2 hover:text-ink">查看全部 →</RouterLink>
+        <a class="cursor-pointer text-sm text-ink-2 hover:text-ink" @click="router.push('/posts')">查看全部 →</a>
       </div>
 
       <SkeletonBlock v-if="state === 'loading'" variant="card" :count="3" />

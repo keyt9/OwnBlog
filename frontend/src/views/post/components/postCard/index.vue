@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterLink } from 'vue-router'
+import { useRouter } from 'vue-router'
 import type { PostListItem } from '@/types/api'
 import LazyImage from '@/components/base/lazyImage.vue'
 
@@ -11,6 +11,9 @@ interface Props {
 
 const props = defineProps<Props>()
 
+const router = useRouter()
+const goDetail = () => router.push(`/posts/${props.post.slug}`)
+
 const dateText = computed(() => {
   if (!props.post.publishedAt) return '未发布'
   const d = new Date(props.post.publishedAt)
@@ -19,10 +22,10 @@ const dateText = computed(() => {
 </script>
 
 <template>
-  <!-- 整卡可点：用 <a> 撑满，而不是给 div 绑 click（键盘和右键都不好用） -->
-  <RouterLink
-    :to="`/posts/${props.post.slug}`"
-    class="block h-full rounded-[10px] overflow-hidden border border-line bg-surface transition-colors hover:border-ink-2"
+  <!-- 整卡可点：<a> 撑满 + 方法内 router.push，模板不出现 RouterLink -->
+  <a
+    class="block h-full cursor-pointer rounded-[10px] overflow-hidden border border-line bg-surface transition-colors hover:border-ink-2"
+    @click="goDetail"
   >
     <LazyImage
       v-if="props.post.coverUrl"
@@ -50,5 +53,5 @@ const dateText = computed(() => {
         <a-tag v-for="t in props.post.tags.slice(0, 3)" :key="t" class="m-0">{{ t }}</a-tag>
       </div>
     </div>
-  </RouterLink>
+  </a>
 </template>

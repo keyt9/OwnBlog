@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, h, onMounted, ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import type { TableColumnsType } from 'ant-design-vue'
 import { adminPostApi } from '@/api/admin'
@@ -147,9 +147,7 @@ onMounted(load)
         <h1 class="text-[22px] font-semibold tracking-tight">文章</h1>
         <p class="text-sm text-ink-2 mt-0.5">共 {{ total }} 篇</p>
       </div>
-      <RouterLink to="/admin/posts/new">
-        <a-button type="primary">写一篇</a-button>
-      </RouterLink>
+      <a-button type="primary" @click="router.push('/admin/posts/new')">写一篇</a-button>
     </div>
 
     <div class="flex items-center gap-2 mb-4 flex-wrap">
