@@ -59,6 +59,7 @@ func Setup() *gin.Engine {
 		v1.POST("/interests/list", controllers.InterestList)
 
 		// —— 认证 ——
+		v1.POST("/captcha/create", controllers.CaptchaCreate)
 		v1.POST("/sessions/create", controllers.SessionCreate)
 
 		// —— 文章（公开，带 token 时多返回 liked）——
