@@ -3,7 +3,7 @@ import { onMounted, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { adminCommentApi, type CommentItem } from '@/api/comment'
 import { toProblem } from '@/utils/request'
-import SkeletonBlock from '@/components/base/SkeletonBlock.vue'
+import SkeletonBlock from '@/components/base/skeletonBlock.vue'
 
 type Row = CommentItem & { postTitle?: string; postSlug?: string }
 

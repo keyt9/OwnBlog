@@ -10,18 +10,18 @@ import { token } from '@/utils/request'
 const routes: RouteRecordRaw[] = [
   {
     path: '/',
-    component: () => import('@/layouts/BlogLayout.vue'),
+    component: () => import('@/layouts/blogLayout.vue'),
     children: [
-      { path: '', name: 'home', component: () => import('@/views/home/HomeView/index.vue') },
+      { path: '', name: 'home', component: () => import('@/views/home/homeView/index.vue') },
       {
         path: 'posts',
         name: 'posts',
-        component: () => import('@/views/post/PostListView/index.vue'),
+        component: () => import('@/views/post/postListView/index.vue'),
         children: [
           {
             path: ':slug',
-            name: 'post-detail',
-            component: () => import('@/views/post/PostDetailView/index.vue'),
+            name: 'postDetail',
+            component: () => import('@/views/post/postDetailView/index.vue'),
             meta: { overlay: true },
             props: true,
           },
@@ -30,59 +30,59 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'login',
         name: 'login',
-        component: () => import('@/views/auth/LoginView/index.vue'),
+        component: () => import('@/views/auth/loginView/index.vue'),
       },
       {
         path: ':pathMatch(.*)*',
-        name: 'not-found',
-        component: () => import('@/views/error/NotFoundView/index.vue'),
+        name: 'notFound',
+        component: () => import('@/views/error/notFoundView/index.vue'),
       },
     ],
   },
   {
     path: '/admin',
-    component: () => import('@/layouts/AdminLayout.vue'),
+    component: () => import('@/layouts/adminLayout.vue'),
     meta: { requiresAuth: true },
     children: [
       {
         path: '',
-        name: 'admin-dashboard',
-        component: () => import('@/views/admin-dashboard/DashboardView/index.vue'),
+        name: 'adminDashboard',
+        component: () => import('@/views/adminDashboard/dashboardView/index.vue'),
       },
       {
         path: 'posts',
-        name: 'admin-posts',
-        component: () => import('@/views/admin-post/PostListView/index.vue'),
+        name: 'adminPosts',
+        component: () => import('@/views/adminPost/postListView/index.vue'),
       },
       {
         path: 'posts/new',
-        name: 'admin-post-new',
-        component: () => import('@/views/admin-post/PostEditView/index.vue'),
+        name: 'adminPostNew',
+        component: () => import('@/views/adminPost/postEditView/index.vue'),
       },
       {
         path: 'posts/:id/edit',
-        name: 'admin-post-edit',
-        component: () => import('@/views/admin-post/PostEditView/index.vue'),
+        name: 'adminPostEdit',
+        component: () => import('@/views/adminPost/postEditView/index.vue'),
       },
       {
         path: 'comments',
-        name: 'admin-comments',
-        component: () => import('@/views/admin-comment/CommentsView/index.vue'),
+        name: 'adminComments',
+        component: () => import('@/views/adminComment/commentsView/index.vue'),
       },
       {
         path: 'taxonomy',
-        name: 'admin-taxonomy',
-        component: () => import('@/views/admin-taxonomy/TaxonomyView/index.vue'),
+        name: 'adminTaxonomy',
+        component: () => import('@/views/adminTaxonomy/taxonomyView/index.vue'),
       },
       {
         path: 'showcase',
-        name: 'admin-showcase',
-        component: () => import('@/views/admin-showcase/ShowcaseView/index.vue'),
+        name: 'adminShowcase',
+        component: () => import('@/views/adminShowcase/showcaseView/index.vue'),
       },
       {
         path: 'footprints',
-        name: 'admin-footprints',
-        component: () => import('@/views/admin-footprint/FootprintsView/index.vue'),
+        name: 'adminFootprints',
+        component: () => import('@/views/adminFootprint/footprintsView/index.vue'),
       },
     ],
   },

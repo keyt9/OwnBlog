@@ -3,7 +3,8 @@
 
 # Go
 *.exe
-*.test
+# 只忽略 Go 测试二进制，别写成 *.test——会误伤 frontend/.env.test
+backend/*.test
 *.out
 backend/ownblog
 backend/server

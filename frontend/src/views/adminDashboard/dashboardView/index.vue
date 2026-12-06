@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import SkeletonBlock from '@/components/base/SkeletonBlock.vue'
+import SkeletonBlock from '@/components/base/skeletonBlock.vue'
 </script>
 
 <template>

@@ -18,7 +18,7 @@ const id = computed(() => {
   return v ? Number(v) : null
 })
 const isEdit = computed(() => Boolean(id.value))
-const isNew = computed(() => route.name === 'admin-post-new')
+const isNew = computed(() => route.name === 'adminPostNew')
 
 const form = ref<PostPayload>({
   title: '',

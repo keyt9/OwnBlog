@@ -41,10 +41,10 @@ declare module 'vue' {
     ATabs: typeof import('ant-design-vue/es')['Tabs']
     ATag: typeof import('ant-design-vue/es')['Tag']
     ATextarea: typeof import('ant-design-vue/es')['Textarea']
-    CardRail: typeof import('./components/base/CardRail.vue')['default']
-    LazyImage: typeof import('./components/base/LazyImage.vue')['default']
+    CardRail: typeof import('./components/base/cardRail.vue')['default']
+    LazyImage: typeof import('./components/base/lazyImage.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
-    SkeletonBlock: typeof import('./components/base/SkeletonBlock.vue')['default']
+    SkeletonBlock: typeof import('./components/base/skeletonBlock.vue')['default']
   }
 }

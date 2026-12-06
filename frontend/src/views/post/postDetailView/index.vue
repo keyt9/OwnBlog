@@ -7,7 +7,7 @@ import { commentApi, type CommentItem } from '@/api/comment'
 import { useUserStore } from '@/stores/user'
 import type { PostDetail } from '@/types/api'
 import { toProblem } from '@/utils/request'
-import SkeletonBlock from '@/components/base/SkeletonBlock.vue'
+import SkeletonBlock from '@/components/base/skeletonBlock.vue'
 
 const props = defineProps<{ slug: string }>()
 const router = useRouter()

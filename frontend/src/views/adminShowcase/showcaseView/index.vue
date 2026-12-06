@@ -4,7 +4,7 @@ import { message } from 'ant-design-vue'
 import type { TableColumnsType } from 'ant-design-vue'
 import { showcaseApi, type InterestItem, type ProjectItem, type SkillItem } from '@/api/showcase'
 import { toProblem } from '@/utils/request'
-import SkeletonBlock from '@/components/base/SkeletonBlock.vue'
+import SkeletonBlock from '@/components/base/skeletonBlock.vue'
 
 type Tab = 'skills' | 'projects' | 'interests'
 const tab = ref<Tab>('skills')

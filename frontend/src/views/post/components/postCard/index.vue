@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { PostListItem } from '@/types/api'
-import LazyImage from '@/components/base/LazyImage.vue'
+import LazyImage from '@/components/base/lazyImage.vue'
 
 interface Props {
   post: PostListItem

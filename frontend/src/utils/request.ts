@@ -1,7 +1,7 @@
 import axios, { AxiosError, type AxiosInstance } from 'axios'
 import type { Problem } from '@/types/api'
 
-const TOKEN_KEY = 'ownblog.accessToken'
+const tokenKey = 'ownblog.accessToken'
 
 /**
  * 全站只有一个请求实例。后端是"统一 POST + JSON body"，
@@ -15,16 +15,16 @@ const http: AxiosInstance = axios.create({
 })
 
 // 写操作集合：只有这些方法需要补幂等键（改按 method 判断，不再靠 URL 正则）
-const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+const writeMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 http.interceptors.request.use((config) => {
-  const token = localStorage.getItem(TOKEN_KEY)
+  const token = localStorage.getItem(tokenKey)
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
   // 幂等键：写操作自动补，业务代码不用管；首次 201、重复 200 由后端保证
   const method = (config.method ?? 'get').toUpperCase()
-  if (WRITE_METHODS.has(method) && !config.headers['Idempotency-Key']) {
+  if (writeMethods.has(method) && !config.headers['Idempotency-Key']) {
     config.headers['Idempotency-Key'] = crypto.randomUUID()
   }
   return config
@@ -58,7 +58,7 @@ http.interceptors.response.use(
     const problem = toProblem(err)
     // 401 只清凭证，不做跳转——跳转交给路由守卫，避免在公共页把人踢走
     if (problem.status === 401) {
-      localStorage.removeItem(TOKEN_KEY)
+      localStorage.removeItem(tokenKey)
       localStorage.removeItem('ownblog.refreshToken')
     }
     return Promise.reject(problem)
@@ -66,13 +66,13 @@ http.interceptors.response.use(
 )
 
 export const token = {
-  get: () => localStorage.getItem(TOKEN_KEY),
+  get: () => localStorage.getItem(tokenKey),
   set: (access: string, refresh: string) => {
-    localStorage.setItem(TOKEN_KEY, access)
+    localStorage.setItem(tokenKey, access)
     localStorage.setItem('ownblog.refreshToken', refresh)
   },
   clear: () => {
-    localStorage.removeItem(TOKEN_KEY)
+    localStorage.removeItem(tokenKey)
     localStorage.removeItem('ownblog.refreshToken')
   },
 }
