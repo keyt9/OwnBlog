@@ -3,8 +3,10 @@ package models
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
 
 	"ownblog/global"
@@ -45,6 +47,61 @@ func (u *User) ToPublic() PublicUser {
 		ID: u.ID, Username: u.Username, Nickname: u.Nickname,
 		AvatarURL: u.AvatarURL, Bio: u.Bio, Github: u.Github, Website: u.Website,
 	}
+}
+
+// CreateUser 创建注册用户，并绑定 reader 角色。
+// 用户名/邮箱的唯一性由 uk_users_username / uk_users_email 兜底：
+// 应用层判断在并发下必然穿透，唯一索引是最后一道。
+func CreateUser(ctx context.Context, req *RegisterRequest) (*User, error) {
+	hash, err := utils.HashPassword(req.Password)
+	if err != nil {
+		return nil, utils.ErrInternal.WithErr(err)
+	}
+
+	nickname := req.Nickname
+	if nickname == "" {
+		nickname = req.Username
+	}
+
+	u := &User{
+		Username:     req.Username,
+		Email:        strings.ToLower(req.Email),
+		PasswordHash: hash,
+		Nickname:     nickname,
+		Status:       1, // 1 = 正常；将来开邮箱验证时再改成 2 待激活
+	}
+
+	err = global.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(u).Error; err != nil {
+			return err
+		}
+		return tx.Exec(`
+			INSERT INTO user_roles (user_id, role_id)
+			SELECT ?, id FROM roles WHERE code = 'reader'
+			ON CONFLICT DO NOTHING`, u.ID).Error
+	})
+	if err != nil {
+		if utils.IsUniqueViolation(err) {
+			return nil, utils.ErrConflict.WithDetail(conflictMessage(err))
+		}
+		return nil, utils.ErrInternal.WithErr(err)
+	}
+	return u, nil
+}
+
+// conflictMessage 用约束名区分是用户名还是邮箱撞了。
+// 分不清时给一句合并提示，不暴露到底是哪一项——避免被用来探测已有账号。
+func conflictMessage(err error) string {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		switch {
+		case strings.Contains(pgErr.ConstraintName, "email"):
+			return "该邮箱已被注册"
+		case strings.Contains(pgErr.ConstraintName, "username"):
+			return "该用户名已被使用"
+		}
+	}
+	return "用户名或邮箱已被使用"
 }
 
 // FindUserByAccount 支持用户名或邮箱登录。
