@@ -4,7 +4,7 @@ import { RouterView } from 'vue-router'
 import { postApi } from '@/api/post'
 import type { ListQuery, PostListItem } from '@/types/api'
 import { toProblem } from '@/utils/request'
-import PostCard from '@/components/blog/PostCard.vue'
+import PostCard from '@/modules/post/components/PostCard/index.vue'
 import SkeletonBlock from '@/components/base/SkeletonBlock.vue'
 
 const items = ref<PostListItem[]>([])
