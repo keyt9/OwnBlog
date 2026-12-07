@@ -61,6 +61,19 @@ func OptionalAuthentication() gin.HandlerFunc {
 }
 
 // RequireAuthentication 要求登录，失败直接 401。
+// bearerToken 从 Authorization 头里取出 token。
+// 只有认证中间件用，所以留在这里而不是 utils。
+func bearerToken(header string) string {
+	if header == "" {
+		return ""
+	}
+	parts := strings.Fields(header)
+	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+		return ""
+	}
+	return parts[1]
+}
+
 func RequireAuthentication() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		userID, ok := parseUID(c)
@@ -93,7 +106,7 @@ func RequirePerm(code string) gin.HandlerFunc {
 
 // parseUID 从 Authorization 头解析 access token。
 func parseUID(c *gin.Context) (int64, bool) {
-	token := utils.BearerToken(c.GetHeader("Authorization"))
+	token := bearerToken(c.GetHeader("Authorization"))
 	if token == "" {
 		return 0, false
 	}

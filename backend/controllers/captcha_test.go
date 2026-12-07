@@ -1,4 +1,4 @@
-package utils
+package controllers
 
 import (
 	"bytes"
@@ -10,7 +10,7 @@ import (
 )
 
 func TestNewCaptchaShape(t *testing.T) {
-	text, img, err := NewCaptcha()
+	text, img, err := generateCaptcha()
 	if err != nil {
 		t.Fatalf("生成验证码失败: %v", err)
 	}
@@ -37,17 +37,10 @@ func TestNewCaptchaShape(t *testing.T) {
 }
 
 func TestVerifyCaptchaRejectsEmptyInput(t *testing.T) {
-	if VerifyCaptcha(context.Background(), "", "1234") {
+	if verifyCaptcha(context.Background(), "", "1234") {
 		t.Fatal("空 captchaId 不应通过")
 	}
-	if VerifyCaptcha(context.Background(), "some-id", "") {
+	if verifyCaptcha(context.Background(), "some-id", "") {
 		t.Fatal("空答案不应通过")
 	}
-}
-
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
 }

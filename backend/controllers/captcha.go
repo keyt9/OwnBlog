@@ -9,7 +9,6 @@ import (
 	"go.uber.org/zap"
 
 	"ownblog/global"
-	"ownblog/utils"
 )
 
 const captchaTTL = 120 * time.Second
@@ -23,7 +22,7 @@ func CaptchaCreate(c *gin.Context) {
 		return
 	}
 
-	text, imageBase64, err := utils.NewCaptcha()
+	text, imageBase64, err := generateCaptcha()
 	if err != nil {
 		global.LOG.Error("生成验证码失败", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "服务暂时不可用"})

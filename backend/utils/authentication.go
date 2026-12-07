@@ -3,7 +3,6 @@ package utils
 import (
 	"regexp"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -55,18 +54,6 @@ func Parse(tokenStr, secret, wantKind, issuer string) (*Claims, error) {
 		return nil, ErrUnauthorized.WithDetail("凭证类型不匹配")
 	}
 	return claims, nil
-}
-
-// BearerToken 从 Authorization 头里取出 token。兼容大小写与多余空格。
-func BearerToken(header string) string {
-	if header == "" {
-		return ""
-	}
-	parts := strings.Fields(header)
-	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
-		return ""
-	}
-	return parts[1]
 }
 
 var slugPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)

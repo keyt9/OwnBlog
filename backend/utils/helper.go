@@ -72,18 +72,6 @@ func (q *PageQuery) Build(total int64, returned int) Pagination {
 	return p
 }
 
-// SortField 把前端传来的字段名映射成安全的列名。
-// 绝不把前端字符串直接拼进 ORDER BY。
-var sortWhitelist = map[string]string{
-	"publishedAt": "published_at",
-	"createdAt":   "created_at",
-	"updatedAt":   "updated_at",
-	"viewCount":   "view_count",
-	"likeCount":   "like_count",
-	"sort":        "sort",
-	"lastSeen":    "last_seen",
-}
-
 // SlugFromName 把名字转成 URL 友好的 slug：保留 ASCII 字母数字，其余分隔符转连字符。
 // 中文没有可靠音译，过滤后为空时用 prefix + 随机后缀兜底。
 // withDate 为真时给结果加 UTC 日期前缀（文章用），分类/标签不需要。
@@ -117,26 +105,4 @@ func SlugFromName(name, prefix string, withDate bool) string {
 type SortItem struct {
 	Field string `json:"field"`
 	Order string `json:"order"`
-}
-
-// ParseSort 返回可直接拼进 ORDER BY 的子句，非法项被丢弃。
-// 兜底永远追加 id DESC，保证分页稳定（否则同值行顺序会变，翻页重复）。
-func ParseSort(items []SortItem, fallback string) string {
-	var parts []string
-	for _, it := range items {
-		col, ok := sortWhitelist[it.Field]
-		if !ok {
-			continue
-		}
-		dir := "DESC"
-		if strings.EqualFold(it.Order, "asc") {
-			dir = "ASC"
-		}
-		parts = append(parts, col+" "+dir)
-	}
-	if len(parts) == 0 && fallback != "" {
-		parts = append(parts, fallback)
-	}
-	parts = append(parts, "id DESC")
-	return strings.Join(parts, ", ")
 }

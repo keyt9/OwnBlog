@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -87,6 +88,40 @@ type PostDetail struct {
 
 // ListPosts 查已发布文章列表。
 // 注意：这里的过滤条件全部走参数绑定，没有任何字符串拼接。
+// sortWhitelist 把前端字段名映射成安全列名。
+// 绝不把前端字符串直接拼进 ORDER BY。只有文章列表排序用，所以留在本文件。
+var sortWhitelist = map[string]string{
+	"publishedAt": "published_at",
+	"createdAt":   "created_at",
+	"updatedAt":   "updated_at",
+	"viewCount":   "view_count",
+	"likeCount":   "like_count",
+	"sort":        "sort",
+	"lastSeen":    "last_seen",
+}
+
+// parseSort 返回可直接拼进 ORDER BY 的子句，非法项被丢弃。
+// 兜底永远追加 id DESC，保证分页稳定（否则同值行顺序会变，翻页重复）。
+func parseSort(items []utils.SortItem, fallback string) string {
+	var parts []string
+	for _, it := range items {
+		col, ok := sortWhitelist[it.Field]
+		if !ok {
+			continue
+		}
+		dir := "DESC"
+		if strings.EqualFold(it.Order, "asc") {
+			dir = "ASC"
+		}
+		parts = append(parts, col+" "+dir)
+	}
+	if len(parts) == 0 && fallback != "" {
+		parts = append(parts, fallback)
+	}
+	parts = append(parts, "id DESC")
+	return strings.Join(parts, ", ")
+}
+
 func ListPosts(ctx context.Context, q *ListPostsQuery) ([]PostListItem, int64, error) {
 	tx := global.DB.WithContext(ctx).Table("posts AS p").
 		Where("p.deleted_at IS NULL")
@@ -123,7 +158,7 @@ func ListPosts(ctx context.Context, q *ListPostsQuery) ([]PostListItem, int64, e
 			p.id, p.slug, p.title, p.summary, p.cover_url, p.category_id,
 			p.view_count, p.like_count, p.comment_count, p.reading_time,
 			p.is_pinned, p.status, p.published_at, p.updated_at`).
-		Order(utils.ParseSort(q.Sort, "p.published_at DESC")).
+		Order(parseSort(q.Sort, "p.published_at DESC")).
 		Limit(q.PerPage).Offset(q.Offset()).
 		Scan(&rows).Error
 	if err != nil {

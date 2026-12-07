@@ -1,4 +1,4 @@
-package utils
+package controllers
 
 import (
 	"bytes"
@@ -35,9 +35,9 @@ var digitSegments = map[rune]string{
 	'9': "abcdfg",
 }
 
-// NewCaptcha 生成验证码文本与 data URI 图片。
+// generateCaptcha 生成验证码文本与 data URI 图片。
 // 返回的 text 只应写进 Redis，绝不能出现在响应体里。
-func NewCaptcha() (text string, imageBase64 string, err error) {
+func generateCaptcha() (text string, imageBase64 string, err error) {
 	text, err = randomCaptchaText()
 	if err != nil {
 		return "", "", err
@@ -71,10 +71,10 @@ func NewCaptcha() (text string, imageBase64 string, err error) {
 	return text, "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes()), nil
 }
 
-// VerifyCaptcha 校验并消费验证码。错、过期、已用过都返回 false。
+// verifyCaptcha 校验并消费验证码。错、过期、已用过都返回 false。
 // 用 GETDEL 原子取删：同一个 id 并发提交两次，只有一个能拿到答案。
 // 校验失败时 key 已被删除，同一个 id 不能重试第二次——否则 4 位字符能被暴力枚举。
-func VerifyCaptcha(ctx context.Context, id, answer string) bool {
+func verifyCaptcha(ctx context.Context, id, answer string) bool {
 	if id == "" || answer == "" || global.RDB == nil {
 		return false
 	}

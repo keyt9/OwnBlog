@@ -34,7 +34,7 @@ func Register(c *gin.Context) {
 	}
 
 	// 验证码校验：GETDEL 一次性，错一次就失效，同一个 id 不能重试
-	if !utils.VerifyCaptcha(ctx, req.CaptchaID, req.CaptchaAnswer) {
+	if !verifyCaptcha(ctx, req.CaptchaID, req.CaptchaAnswer) {
 		utils.AuditLog(c, "user.register.blocked", "user", 0, map[string]string{"reason": "captcha"})
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "验证码已失效，请重新获取"})
 		return
@@ -84,7 +84,7 @@ func SessionCreate(c *gin.Context) {
 	ctx := c.Request.Context()
 
 	// 锁定期内即使密码正确也不放行：否则爆破只要蒙对一次就成功
-	if utils.LoginLocked(ctx, req.Account) {
+	if loginLocked(ctx, req.Account) {
 		c.Header("Retry-After", strconv.Itoa(loginLockSeconds))
 		c.JSON(http.StatusTooManyRequests, gin.H{"error": "尝试次数过多，请 15 分钟后再试"})
 		return
@@ -105,7 +105,7 @@ func SessionCreate(c *gin.Context) {
 		return
 	}
 
-	utils.ClearLoginFailure(ctx, req.Account)
+	clearLoginFailure(ctx, req.Account)
 
 	accessTTL := time.Duration(global.CONF.JWT.AccessTTLMin) * time.Minute
 	refreshTTL := time.Duration(global.CONF.JWT.RefreshTTLDay) * 24 * time.Hour
@@ -151,7 +151,7 @@ func rejectLogin(c *gin.Context, account string, cause error) {
 		}
 	}
 
-	if locked, wait := utils.RecordLoginFailure(c.Request.Context(), account); locked {
+	if locked, wait := recordLoginFailure(c.Request.Context(), account); locked {
 		c.Header("Retry-After", strconv.Itoa(wait))
 		c.JSON(http.StatusTooManyRequests, gin.H{"error": "尝试次数过多，请 15 分钟后再试"})
 		return

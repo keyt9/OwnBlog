@@ -1,4 +1,4 @@
-package utils
+package controllers
 
 import (
 	"context"
@@ -34,8 +34,8 @@ func loginKey(account string) string {
 	return strings.ToLower(strings.TrimSpace(account))
 }
 
-// LoginLocked 判断账号是否在锁定期内。
-func LoginLocked(ctx context.Context, account string) bool {
+// loginLocked 判断账号是否在锁定期内。
+func loginLocked(ctx context.Context, account string) bool {
 	key := loginKey(account)
 	if global.RDB != nil {
 		if n, err := global.RDB.Exists(ctx, "login:lock:"+key).Result(); err == nil {
@@ -48,8 +48,8 @@ func LoginLocked(ctx context.Context, account string) bool {
 	return ok && time.Now().Before(until)
 }
 
-// RecordLoginFailure 记一次失败。返回是否触发锁定，以及建议等待的秒数。
-func RecordLoginFailure(ctx context.Context, account string) (locked bool, waitSec int) {
+// recordLoginFailure 记一次失败。返回是否触发锁定，以及建议等待的秒数。
+func recordLoginFailure(ctx context.Context, account string) (locked bool, waitSec int) {
 	key := loginKey(account)
 
 	if global.RDB != nil {
@@ -84,8 +84,8 @@ func RecordLoginFailure(ctx context.Context, account string) (locked bool, waitS
 	return false, 0
 }
 
-// ClearLoginFailure 登录成功后清零，避免正常用户攒到上限。
-func ClearLoginFailure(ctx context.Context, account string) {
+// clearLoginFailure 登录成功后清零，避免正常用户攒到上限。
+func clearLoginFailure(ctx context.Context, account string) {
 	key := loginKey(account)
 	if global.RDB != nil {
 		global.RDB.Del(ctx, "login:fail:"+key)
